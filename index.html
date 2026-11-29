@@ -363,8 +363,8 @@
         <!-- ========================================== -->
         <!-- KHU VỰC TIẾNG ANH (Mặc định hiển thị) -->
         <!-- ========================================== -->
-        <div id="hubEnglish" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-3 gap-5">
-          
+        <div id="hubEnglish">
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-5">
           <!-- Kho Tài Liệu -->
           <div onclick="showView('files')" class="bg-white dark:bg-slate-800 p-6 rounded-3xl border border-slate-200 dark:border-slate-700 hover:shadow-xl transition-all duration-300 cursor-pointer hover:-translate-y-1 group flex flex-col justify-between">
             <div class="space-y-4">
@@ -508,19 +508,24 @@
               <span>Luyện đọc ngay</span> <i class="fa-solid fa-arrow-right ml-auto group-hover:translate-x-1 transition-transform"></i>
             </div>
           </div>
-<!-- Thẻ Học Qua Video YouTube (3 Chế Độ) -->
-<div onclick="showView('video')" class="bg-white dark:bg-slate-800 p-6 rounded-3xl border border-slate-200 dark:border-slate-700 hover:border-rose-400 dark:hover:border-rose-500 shadow-sm hover:shadow-xl transition-all cursor-pointer group flex flex-col justify-between">
-  <div class="space-y-4">
-    <div class="w-14 h-14 bg-rose-50 text-rose-600 rounded-2xl flex items-center justify-center text-2xl group-hover:bg-rose-600 group-hover:text-white transition-colors">
-      <i class="fa-brands fa-youtube"></i>
+<!-- Banner ngang nổi bật cho "Học Qua Video" (Full-width) -->
+<div onclick="showView('video')" class="mt-5 group relative overflow-hidden rounded-2xl bg-gradient-to-r from-rose-500/10 via-indigo-500/10 to-purple-500/10 dark:from-rose-950/40 dark:via-slate-800/90 dark:to-indigo-950/40 border border-rose-500/20 dark:border-slate-700/80 hover:border-rose-500/50 p-5 md:p-6 cursor-pointer transition-all duration-300 hover:shadow-lg hover:-translate-y-0.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+  <div class="flex items-center gap-4">
+    <div class="w-12 h-12 md:w-14 md:h-14 rounded-2xl bg-rose-500/15 dark:bg-rose-500/20 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
+      <i class="fa-brands fa-youtube text-2xl md:text-3xl"></i>
     </div>
     <div>
-      <h3 class="font-bold text-slate-800 dark:text-slate-100 text-lg">Học Qua Video</h3>
-      <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">Xem phụ đề song ngữ, chạm tra từ tại chỗ và luyện 3 chế độ điền khuyết từ video YouTube.</p>
+      <div class="flex items-center gap-2 mb-1">
+        <span class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-md bg-rose-500/20 text-rose-600 dark:text-rose-400">YouTube Study Hub</span>
+      </div>
+      <h3 class="text-base md:text-lg font-bold text-slate-800 dark:text-white group-hover:text-rose-500 transition-colors">Học Qua Video</h3>
+      <p class="text-xs md:text-sm text-slate-500 dark:text-slate-400 mt-0.5">Xem phụ đề song ngữ, chạm tra từ tại chỗ và luyện 3 chế độ điền khuyết từ video YouTube.</p>
     </div>
   </div>
-  <div class="mt-6 flex items-center text-xs font-bold text-rose-600">
-    <span>Mở rạp học tập</span> <i class="fa-solid fa-arrow-right ml-auto"></i>
+  <div class="shrink-0 self-end sm:self-center">
+    <span class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs md:text-sm font-bold shadow-sm transition">
+      Mở rạp học tập <i class="fa-solid fa-arrow-right group-hover:translate-x-1 transition-transform"></i>
+    </span>
   </div>
 </div>
         </div>
@@ -1910,6 +1915,115 @@
   </div>
   
   <script>
+    // ==========================================
+    // FLOATING AI CHATBOT WIDGET (GROQ API)
+    // ==========================================
+    let aiChatHistory = [
+      {
+        role: 'system',
+        content: 'Bạn là gia sư ngôn ngữ thông minh của AZU Learning Hub. Hãy trả lời ngắn gọn, súc tích, dễ hiểu bằng tiếng Việt (kèm ví dụ Tiếng Anh hoặc Tiếng Trung + Pinyin nếu người dùng hỏi ngoại ngữ).'
+      }
+    ];
+
+    function toggleAiChat() {
+      const box = document.getElementById('aiChatBox');
+      if (!box) return;
+      box.classList.toggle('hidden');
+      if (!box.classList.contains('hidden')) {
+        setTimeout(() => document.getElementById('aiChatInput')?.focus(), 100);
+      }
+    }
+
+    function clearAiChat() {
+      aiChatHistory = [aiChatHistory[0]];
+      const container = document.getElementById('aiChatMessages');
+      if (container) {
+        container.innerHTML = `
+          <div class="flex gap-2.5">
+            <div class="w-7 h-7 rounded-full bg-indigo-600 text-white flex items-center justify-center shrink-0 text-xs mt-0.5">
+              <i class="fa-solid fa-robot"></i>
+            </div>
+            <div class="bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 p-3 rounded-2xl rounded-tl-none shadow-sm border border-slate-100 dark:border-slate-700 leading-relaxed">
+              Đã làm mới cuộc trò chuyện. Bạn muốn hỏi gì tiếp theo?
+            </div>
+          </div>`;
+      }
+    }
+
+    async function sendAiFloatingMessage(e) {
+      e.preventDefault();
+      const input = document.getElementById('aiChatInput');
+      const container = document.getElementById('aiChatMessages');
+      const text = input.value.trim();
+      if (!text) return;
+
+      // Lấy Groq API key đang có sẵn trong dự án của bạn
+      const apiKey = (typeof GROQ_API_KEY !== 'undefined' && GROQ_API_KEY)
+        || localStorage.getItem('groq_api_key')
+        || localStorage.getItem('azu_groq_key');
+
+      if (!apiKey) {
+        showToast('Chưa tìm thấy Groq API Key trong cấu hình!', 'error');
+        return;
+      }
+
+      input.value = '';
+      aiChatHistory.push({ role: 'user', content: text });
+
+      // Hiển thị tin nhắn của bạn
+      const userDiv = document.createElement('div');
+      userDiv.className = 'flex justify-end';
+      userDiv.innerHTML = `<div class="bg-indigo-600 text-white p-3 rounded-2xl rounded-tr-none shadow-sm max-w-[82%] leading-relaxed whitespace-pre-wrap"></div>`;
+      userDiv.firstChild.textContent = text;
+      container.appendChild(userDiv);
+
+      // Hiển thị trạng thái đang gõ
+      const loadingId = 'ai-loading-' + Date.now();
+      const botDiv = document.createElement('div');
+      botDiv.id = loadingId;
+      botDiv.className = 'flex gap-2.5';
+      botDiv.innerHTML = `
+        <div class="w-7 h-7 rounded-full bg-indigo-600 text-white flex items-center justify-center shrink-0 text-xs mt-0.5">
+          <i class="fa-solid fa-robot"></i>
+        </div>
+        <div class="bg-white dark:bg-slate-800 text-slate-500 dark:text-slate-400 p-3 rounded-2xl rounded-tl-none shadow-sm border border-slate-100 dark:border-slate-700 italic">
+          Đang suy nghĩ...
+        </div>`;
+      container.appendChild(botDiv);
+      container.scrollTop = container.scrollHeight;
+
+      try {
+        const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${apiKey}`
+          },
+          body: JSON.stringify({
+            model: 'llama-3.3-70b-versatile',
+            messages: aiChatHistory.slice(-10),
+            temperature: 0.6,
+            max_tokens: 800
+          })
+        });
+
+        const data = await res.json();
+        const reply = data?.choices?.[0]?.message?.content || 'Xin lỗi, mình chưa nhận được phản hồi từ AI.';
+        aiChatHistory.push({ role: 'assistant', content: reply });
+
+        const bubble = document.getElementById(loadingId)?.querySelector('div:last-child');
+        if (bubble) {
+          bubble.classList.remove('italic', 'text-slate-500', 'dark:text-slate-400');
+          bubble.classList.add('text-slate-700', 'dark:text-slate-200', 'whitespace-pre-wrap');
+          bubble.textContent = reply;
+        }
+      } catch (err) {
+        const bubble = document.getElementById(loadingId)?.querySelector('div:last-child');
+        if (bubble) bubble.textContent = 'Lỗi kết nối AI. Vui lòng thử lại sau!';
+      }
+      container.scrollTop = container.scrollHeight;
+    }
+    
     const SUPABASE_URL = "https://zgkdrxwyylecszxywiqm.supabase.co";
     const SUPABASE_KEY = "sb_publishable_ma1C-Vbj3wI4He3ut084OA_RwA4VryR";
     const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -6498,6 +6612,62 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
     </div>
   </div>
 </div>
-  
+
+        <!-- Floating AI Tutor Widget -->
+<div id="aiFloatingWidget" class="fixed bottom-20 md:bottom-6 right-4 md:right-6 z-50 flex flex-col items-end">
+  <!-- Khung Chat (Mặc định ẩn) -->
+  <div id="aiChatBox" class="hidden mb-3 w-[330px] sm:w-[370px] h-[440px] bg-white dark:bg-slate-800 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 flex flex-col overflow-hidden transition-all duration-200">
+    <!-- Header khung chat -->
+    <div class="bg-gradient-to-r from-indigo-600 to-purple-600 px-4 py-3 text-white flex items-center justify-between shrink-0">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center">
+          <i class="fa-solid fa-robot text-sm"></i>
+        </div>
+        <div>
+          <h4 class="font-bold text-sm leading-tight">Trợ Lý Học Tập AZU</h4>
+          <span class="text-[11px] text-indigo-100 flex items-center gap-1">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span> Sẵn sàng giải đáp EN / ZH
+          </span>
+        </div>
+      </div>
+      <div class="flex items-center gap-1">
+        <button onclick="clearAiChat()" class="p-1.5 hover:bg-white/20 rounded-lg text-xs transition" title="Xóa lịch sử chat">
+          <i class="fa-solid fa-trash-can"></i>
+        </button>
+        <button onclick="toggleAiChat()" class="p-1.5 hover:bg-white/20 rounded-lg text-sm transition" title="Thu nhỏ">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Nội dung tin nhắn -->
+    <div id="aiChatMessages" class="flex-1 p-3.5 overflow-y-auto space-y-3 text-xs md:text-sm bg-slate-50 dark:bg-slate-900/60">
+      <div class="flex gap-2.5">
+        <div class="w-7 h-7 rounded-full bg-indigo-600 text-white flex items-center justify-center shrink-0 text-xs mt-0.5">
+          <i class="fa-solid fa-robot"></i>
+        </div>
+        <div class="bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 p-3 rounded-2xl rounded-tl-none shadow-sm border border-slate-100 dark:border-slate-700 leading-relaxed">
+          Chào bạn! Cần giải thích ngữ pháp, phân biệt từ vựng Anh/Trung hay dịch nhanh câu nào thì nhắn mình nhé!
+        </div>
+      </div>
+    </div>
+
+    <!-- Ô nhập tin nhắn -->
+    <form onsubmit="sendAiFloatingMessage(event)" class="p-2.5 bg-white dark:bg-slate-800 border-t border-slate-200 dark:border-slate-700 flex items-center gap-2 shrink-0">
+      <input id="aiChatInput" type="text" placeholder="Hỏi ngữ pháp, từ vựng, dịch câu..." autocomplete="off"
+        class="flex-1 bg-slate-100 dark:bg-slate-900 text-slate-800 dark:text-slate-100 text-xs md:text-sm px-3.5 py-2 rounded-xl border border-transparent focus:border-indigo-500 focus:outline-none">
+      <button type="submit" id="aiChatSendBtn" class="w-9 h-9 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white flex items-center justify-center shrink-0 transition active:scale-95">
+        <i class="fa-solid fa-paper-plane text-xs"></i>
+      </button>
+    </form>
+  </div>
+
+  <!-- Nút bong bóng tròn -->
+  <button onclick="toggleAiChat()" id="aiFloatingBtn" class="w-12 h-12 md:w-14 md:h-14 rounded-full bg-gradient-to-tr from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white shadow-xl hover:shadow-indigo-500/40 flex items-center justify-center transition-all duration-300 hover:scale-105 active:scale-95 relative" title="Hỏi Gia Sư AI">
+    <i class="fa-solid fa-robot text-xl md:text-2xl"></i>
+    <span class="absolute top-0 right-0 w-3.5 h-3.5 bg-emerald-400 border-2 border-white dark:border-slate-900 rounded-full"></span>
+  </button>
+</div>
+        
 </body>
 </html>
