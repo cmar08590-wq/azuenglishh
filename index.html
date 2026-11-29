@@ -5780,6 +5780,16 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
     let activeNotePage = 1;
     let docNoteSaveTimer = null;
 
+      function toggleDocNotePane() {
+      const pane = document.getElementById('docNotePane');
+      if (!pane) return;
+      pane.classList.toggle('hidden');
+      if (!pane.classList.contains('hidden') && !activeNoteDocId) {
+        const fallbackTitle = document.getElementById('previewTitle')?.textContent?.trim() || 'Tài liệu hiện tại';
+        initDocNoteForFile(fallbackTitle, fallbackTitle, 1);
+      }
+    }
+      
     // Gọi hàm này mỗi khi mở xem một tài liệu trong previewModal
     function initDocNoteForFile(docId, docTitle, initialPage = 1) {
       activeNoteDocId = String(docId || docTitle || 'default_doc');
