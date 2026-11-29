@@ -134,49 +134,55 @@
   </div>
 
   <!-- Header -->
-    <header class="bg-indigo-600 dark:bg-slate-800 dark:border-b dark:border-slate-700 text-white shadow-lg px-4 py-3 flex justify-between items-center gap-2 z-40 sticky top-0 transition-colors duration-300">
-    <div class="flex items-center gap-3">
+  <header class="bg-indigo-600 dark:bg-slate-800 dark:border-b dark:border-slate-700 text-white shadow-lg px-3 md:px-5 py-2.5 flex justify-between items-center gap-2 z-40 sticky top-0 transition-colors duration-300">
+    <div class="flex items-center gap-2.5 shrink-0">
       <!-- Nút Menu cho Mobile -->
       <button onclick="toggleMobileSidebar()" class="md:hidden text-white hover:bg-white/20 p-1.5 rounded-lg transition">
-        <i class="fa-solid fa-bars text-xl"></i>
+        <i class="fa-solid fa-bars text-lg"></i>
       </button>
       
-      <div class="flex items-center gap-2 cursor-pointer" onclick="showView('hub')">
-        <div class="w-9 h-9 flex items-center justify-center bg-indigo-500 rounded-xl shadow-inner">
-          <i class="fa-solid fa-graduation-cap text-xl text-amber-300 animate-bounce"></i>
+      <div class="flex items-center gap-2.5 cursor-pointer" onclick="showView('hub')">
+        <div class="w-9 h-9 flex items-center justify-center bg-indigo-500 dark:bg-indigo-500/20 rounded-xl shadow-inner shrink-0">
+          <i class="fa-solid fa-graduation-cap text-lg text-amber-300"></i>
         </div>
-        <h1 class="text-lg md:text-xl font-extrabold tracking-wide drop-shadow-sm hidden sm:block">AZU English</h1>
+        <h1 id="headerBrandTitle" class="text-base md:text-lg font-extrabold tracking-wide drop-shadow-sm hidden sm:block whitespace-nowrap">AZU English</h1>
       </div>
     </div>
     
-    <div class="flex items-center gap-1.5 md:gap-3">
-      <button onclick="toggleDarkMode()" id="themeToggleBtn" class="bg-indigo-500/50 hover:bg-indigo-500 text-white p-1.5 md:p-2 rounded-xl transition-all shadow-sm active:scale-95 flex items-center justify-center w-8 h-8 md:w-9 md:h-9" title="Đổi giao diện">
-        <i id="themeIcon" class="fa-solid fa-moon text-sm"></i>
+    <div class="flex items-center gap-1.5 md:gap-2 shrink-0">
+      <!-- Nút Dark Mode -->
+      <button onclick="toggleDarkMode()" id="themeToggleBtn" class="bg-white/15 hover:bg-white/25 dark:bg-slate-700/70 dark:hover:bg-slate-700 text-white rounded-xl transition-all active:scale-95 flex items-center justify-center w-8 h-8 md:w-9 md:h-9 shrink-0" title="Đổi giao diện">
+        <i id="themeIcon" class="fa-solid fa-moon text-xs md:text-sm"></i>
       </button>
       
       <!-- Nút đổi ngôn ngữ EN/ZH -->
-      <button onclick="toggleLanguage()" id="langToggleBtn" class="bg-indigo-500/20 hover:bg-indigo-500/40 text-indigo-700 dark:text-indigo-200 border border-indigo-400/30 px-2.5 py-1.5 rounded-xl text-xs md:text-sm font-bold flex items-center gap-1.5 transition" title="Chuyển đổi ngôn ngữ học (Tiếng Anh / Tiếng Trung)">
-            <span id="langIcon">🇬🇧</span>
-            <span id="langText">EN</span>
-          </button>
-     <button onclick="openRankModal()" id="rankBtn" class="bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/25 hover:bg-amber-500/20 px-2.5 py-1.5 md:px-3 md:py-2 rounded-xl text-xs font-bold transition-all active:scale-95 flex items-center gap-1.5">
-        <i class="fa-solid fa-trophy text-amber-500 text-xs md:text-sm animate-pulse"></i>
+      <button onclick="toggleLanguage()" id="langToggleBtn" class="bg-white/15 hover:bg-white/25 dark:bg-indigo-500/20 dark:hover:bg-indigo-500/40 text-white dark:text-indigo-200 border border-white/20 dark:border-indigo-400/30 px-2.5 py-1.5 h-8 md:h-9 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap transition-all active:scale-95 shrink-0" title="Chuyển đổi ngôn ngữ học (Tiếng Anh / Tiếng Trung)">
+        <span id="langIcon" class="text-sm leading-none">🇬🇧</span>
+        <span id="langText">EN</span>
+      </button>
+
+      <!-- XP -->
+      <button onclick="openRankModal()" id="rankBtn" class="bg-amber-400/20 dark:bg-amber-500/10 text-amber-200 dark:text-amber-400 border border-amber-300/30 dark:border-amber-500/25 hover:bg-amber-400/30 px-2.5 py-1.5 h-8 md:h-9 rounded-xl text-xs font-bold transition-all active:scale-95 flex items-center gap-1.5 whitespace-nowrap shrink-0">
+        <i class="fa-solid fa-trophy text-amber-300 dark:text-amber-500 text-xs"></i>
         <span id="userXpText">0 XP</span>
       </button>
 
-      <button onclick="checkInStreak()" id="streakBtn" class="bg-orange-500/10 text-orange-600 dark:text-orange-400 border border-orange-500/25 hover:bg-orange-500/20 px-2.5 py-1.5 md:px-3 md:py-2 rounded-xl text-xs font-bold transition-all active:scale-95 flex items-center gap-1.5">
-        <i class="fa-solid fa-fire text-orange-500 text-xs md:text-sm animate-bounce"></i>
+      <!-- Streak -->
+      <button onclick="checkInStreak()" id="streakBtn" class="bg-orange-400/20 dark:bg-orange-500/10 text-orange-100 dark:text-orange-400 border border-orange-300/30 dark:border-orange-500/25 hover:bg-orange-400/30 px-2.5 py-1.5 h-8 md:h-9 rounded-xl text-xs font-bold transition-all active:scale-95 flex items-center gap-1.5 whitespace-nowrap shrink-0">
+        <i class="fa-solid fa-fire text-orange-300 dark:text-orange-500 text-xs"></i>
         <span id="streakCountText">0 Ngày</span>
       </button>
 
-      <button onclick="openShopModal()" class="bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/25 hover:bg-rose-500/20 p-1.5 md:px-3 md:py-2 rounded-xl text-xs font-bold transition-all active:scale-95 flex items-center justify-center gap-1.5 w-8 h-8 md:w-auto md:h-auto" title="Cửa Hàng">
-        <i class="fa-solid fa-bag-shopping text-rose-500 text-sm"></i> 
-        <span class="hidden md:inline">Cửa Hàng</span>
+      <!-- Cửa Hàng -->
+      <button onclick="openShopModal()" class="bg-rose-400/20 dark:bg-rose-500/10 text-rose-100 dark:text-rose-400 border border-rose-300/30 dark:border-rose-500/25 hover:bg-rose-400/30 px-2.5 py-1.5 h-8 md:h-9 rounded-xl text-xs font-bold transition-all active:scale-95 flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0" title="Cửa Hàng">
+        <i class="fa-solid fa-bag-shopping text-rose-200 dark:text-rose-500 text-xs"></i> 
+        <span class="hidden lg:inline">Cửa Hàng</span>
       </button>
       
-      <button onclick="openAuthModal()" id="authBtn" class="bg-slate-100 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:border-indigo-400 p-1.5 md:px-3 md:py-2 rounded-xl text-xs font-bold transition-all active:scale-95 flex items-center justify-center gap-1.5 w-8 h-8 md:w-auto md:h-auto">
-        <i class="fa-solid fa-user text-indigo-500 dark:text-indigo-400 text-sm"></i> 
-        <span class="hidden sm:inline" id="authBtnText">Đăng nhập</span>
+      <!-- Tài khoản -->
+      <button onclick="openAuthModal()" id="authBtn" class="bg-white/15 hover:bg-white/25 dark:bg-slate-800/90 text-white dark:text-slate-200 border border-white/20 dark:border-slate-700 hover:border-indigo-400 px-2.5 py-1.5 h-8 md:h-9 rounded-xl text-xs font-bold transition-all active:scale-95 flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0">
+        <i class="fa-solid fa-user text-indigo-200 dark:text-indigo-400 text-xs"></i> 
+        <span class="hidden sm:inline max-w-[90px] truncate" id="authBtnText">Đăng nhập</span>
       </button>
     </div>
   </header>
@@ -2378,7 +2384,7 @@ if (session) {
         updateStreakUI();
         if (typeof renderDecks === 'function') renderDecks();
         if (activeDeckId) renderFlashcard();
-        showToast('Đã đồng bộ toàn bộ Flashcards từ tài khoản!');
+        // showToast('Đã đồng bộ toàn bộ Flashcards từ tài khoản!');
       } else {
         // Tài khoản mới chưa có dữ liệu trên mây -> đẩy toàn bộ bộ thẻ hiện tại lên
         await saveDataToCloud(userId);
@@ -2521,48 +2527,33 @@ if (session) {
     // ==========================================
     let currentLanguage = localStorage.getItem('azu_lang') || 'en';
 
-    async function toggleLanguage() {
-      currentLanguage = currentLanguage === 'en' ? 'zh' : 'en';
-      localStorage.setItem('azu_lang', currentLanguage);
-      updateLanguageUI();
-      currentFolderId = 'all';
-      await fetchFolders();
-      await fetchCloudFiles();
-      await fetchLibraryBooks();
-      showToast(currentLanguage === 'en' ? 'Đã chuyển sang Tiếng Anh 🇬🇧' : 'Đã chuyển sang Tiếng Trung 🇨🇳');
-      updateZhDictationVisibility();
-      pickRandomWotd();
-    }
-
     function updateLanguageUI() {
       const langIcon = document.getElementById('langIcon');
       const langText = document.getElementById('langText');
+      const headerBrandTitle = document.getElementById('headerBrandTitle');
       const hubEnglish = document.getElementById('hubEnglish');
       const hubChinese = document.getElementById('hubChinese');
       const hubTitle = document.getElementById('hubTitle');
       const hubSubtitle = document.getElementById('hubSubtitle');
 
       if (currentLanguage === 'zh') {
-        langIcon.textContent = '🇨🇳';
-        langText.textContent = 'ZH';
-        hubEnglish.classList.add('hidden');
-        hubChinese.classList.remove('hidden');
-        hubTitle.innerHTML = 'Sảnh Học Tập <span class="text-red-600 dark:text-red-400">AZU Chinese</span> 🐉';
-        hubSubtitle.textContent = 'Khám phá thế giới chữ Hán và Pinyin!';
+        if (langIcon) langIcon.textContent = '🇨🇳';
+        if (langText) langText.textContent = 'ZH';
+        if (headerBrandTitle) headerBrandTitle.textContent = 'AZU Chinese';
+        if (hubEnglish) hubEnglish.classList.add('hidden');
+        if (hubChinese) hubChinese.classList.remove('hidden');
+        if (hubTitle) hubTitle.innerHTML = 'Sảnh Học Tập <span class="text-rose-600 dark:text-rose-400">AZU Chinese</span> 🐉';
+        if (hubSubtitle) hubSubtitle.textContent = 'Khám phá thế giới chữ Hán và Pinyin!';
       } else {
-        langIcon.textContent = '🇬🇧';
-        langText.textContent = 'EN';
-        hubChinese.classList.add('hidden');
-        hubEnglish.classList.remove('hidden');
-        hubTitle.innerHTML = 'Sảnh Học Tập <span class="text-indigo-600 dark:text-indigo-400">AZU English</span> 🚀';
-        hubSubtitle.textContent = 'Hôm nay bạn muốn chinh phục thử thách nào?';
+        if (langIcon) langIcon.textContent = '🇬🇧';
+        if (langText) langText.textContent = 'EN';
+        if (headerBrandTitle) headerBrandTitle.textContent = 'AZU English';
+        if (hubChinese) hubChinese.classList.add('hidden');
+        if (hubEnglish) hubEnglish.classList.remove('hidden');
+        if (hubTitle) hubTitle.innerHTML = 'Sảnh Học Tập <span class="text-indigo-600 dark:text-indigo-400">AZU English</span> 🚀';
+        if (hubSubtitle) hubSubtitle.textContent = 'Hôm nay bạn muốn chinh phục thử thách nào?';
       }
     }
-
-    // Gọi hàm này ngay khi tải trang
-    document.addEventListener('DOMContentLoaded', () => {
-        updateLanguageUI();
-    });
     
     async function initApp() {
       loadUserDataLocal();
