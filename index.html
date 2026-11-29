@@ -2522,10 +2522,23 @@ if (session) {
       }
     }
 
-        // ==========================================
+       // ==========================================
     // LOGIC CHUYỂN ĐỔI NGÔN NGỮ (EN/ZH)
     // ==========================================
     let currentLanguage = localStorage.getItem('azu_lang') || 'en';
+
+    async function toggleLanguage() {
+      currentLanguage = currentLanguage === 'en' ? 'zh' : 'en';
+      localStorage.setItem('azu_lang', currentLanguage);
+      updateLanguageUI();
+      currentFolderId = 'all';
+      if (typeof fetchFolders === 'function') await fetchFolders();
+      if (typeof fetchCloudFiles === 'function') await fetchCloudFiles();
+      if (typeof fetchLibraryBooks === 'function') await fetchLibraryBooks();
+      showToast(currentLanguage === 'en' ? 'Đã chuyển sang Tiếng Anh 🇬🇧' : 'Đã chuyển sang Tiếng Trung 🇨🇳');
+      if (typeof updateZhDictationVisibility === 'function') updateZhDictationVisibility();
+      if (typeof pickRandomWotd === 'function') pickRandomWotd();
+    }
 
     function updateLanguageUI() {
       const langIcon = document.getElementById('langIcon');
@@ -2554,6 +2567,10 @@ if (session) {
         if (hubSubtitle) hubSubtitle.textContent = 'Hôm nay bạn muốn chinh phục thử thách nào?';
       }
     }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      updateLanguageUI();
+    });
     
     async function initApp() {
       loadUserDataLocal();
