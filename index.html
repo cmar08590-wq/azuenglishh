@@ -3213,7 +3213,7 @@ Hãy trả về kết quả bằng tiếng Việt dưới dạng HTML (không d�
 
     async function deleteBook(id) {
       const cfg = getLangStorageConfig();
-      if (!(await('Bạn có chắc muốn xóa cuốn sách này khỏi thư viện?')) return;
+      if (!(await azuConfirm('Bạn có chắc muốn xóa cuốn sách này khỏi thư viện?'))) return;
       try {
         const book = libraryBooks.find(b => b.id === id);
         // Chỉ xóa trên Supabase Storage nếu không phải link Google Drive
@@ -3659,7 +3659,7 @@ function updateGamificationUI() {
       const targetCard = deck.cards.find(c => c.id === cardId);
       const wordLabel = targetCard ? `"${targetCard.word}"` : 'từ vựng này';
 
-      if (await azuConfirm(`Bạn có chắc muốn xóa ${wordLabel} khỏi bộ thẻ?`)) 
+      if (await azuConfirm(`Bạn có chắc muốn xóa ${wordLabel} khỏi bộ thẻ?`)) {
         deck.cards = deck.cards.filter(c => c.id !== cardId);
         if (currentCardIndex >= deck.cards.length) {
           currentCardIndex = Math.max(0, deck.cards.length - 1);
@@ -3669,7 +3669,6 @@ function updateGamificationUI() {
         renderDecks(); // Cập nhật lại số lượng từ hiển thị ngoài danh sách bộ thẻ
         showToast('Đã xóa từ vựng khỏi bộ thẻ!');
       }
-    }
 
     let currentTtsAudio = null;
     const edgeTtsCache = {};
@@ -3788,7 +3787,7 @@ function updateGamificationUI() {
     async function deleteFolder(id) {
       const cfg = getLangStorageConfig();
       const folderObj = folders.find(f => String(f.id) === String(id));
-      if (!(await(`Xóa thư mục "${folderObj ? folderObj.name : ''}" và toàn bộ file bên trong?`)) {
+      if (!(await azuConfirm(`Xóa thư mục "${folderObj ? folderObj.name : ''}" và toàn bộ file bên trong?`))) {
         try {
           const filesInFolder = cloudFiles.filter(f => String(f.folderId || f.folder_id) === String(id));
           for (let file of filesInFolder) {
@@ -3866,7 +3865,7 @@ function updateGamificationUI() {
       const cfg = getLangStorageConfig();
       const fileToDelete = cloudFiles.find(f => String(f.id) === String(id));
       if (!fileToDelete) return;
-      if (!(await(`Xóa vĩnh viễn file "${fileToDelete.name}"?`)) {
+      if (!(await azuConfirm(`Xóa vĩnh viễn file "${fileToDelete.name}"?`))) {
         try {
           if (fileToDelete.url) {
             const urlParts = fileToDelete.url.split('/');
@@ -4436,49 +4435,6 @@ initDocNoteForFile(_noteTitle, _noteTitle, 1);
       } catch (err) {
         showToast('Lỗi lưu ghi chú: ' + err.message, 'error');
       }
-    }
-
-    function previewBook(id) {
-      const book = libraryBooks.find(b => String(b.id) === String(id));
-      if (!book) return;
-
-      const isDrive = book.file_url && book.file_url.includes('drive.google.com');
-      const record = {
-        id: book.id,
-        name: book.title,
-        url: book.file_url,
-        type: 'application/pdf',
-        note: book.note || '',
-        isBook: true
-      };
-
-      currentPreviewRecord = record;
-      pdfDocInstance = null;
-      currentPageExtractedText = '';
-
-      const parsed = parseBookmarksFromNote(record.note);
-      currentBookmarks = parsed.bookmarks;
-
-      document.getElementById('previewTitle').textContent = record.name;
-      document.getElementById('previewIcon').innerHTML = '<i class="fa-solid fa-book text-emerald-500"></i>';
-      document.getElementById('previewDownloadBtn').href = record.url;
-      document.getElementById('fileNoteArea').value = parsed.cleanNote;
-      document.getElementById('previewSidebar').classList.remove('hidden');
-      document.getElementById('audioControlsContainer').classList.add('hidden');
-      document.getElementById('pdfToolbar').classList.add('hidden');
-      document.getElementById('splitViewPane').classList.add('hidden');
-      renderBookmarksList();
-      switchStudyTab('notes');
-
-      const previewBody = document.getElementById('previewBody');
-      if (isDrive) {
-        previewBody.innerHTML = `<iframe src="${record.url}" class="w-full h-full rounded-xl border-0"></iframe>`;
-        showToast('Sách từ Google Drive: dùng tab Tra nhanh bên phải để tra từ.', 'info');
-      } else {
-        renderPdfWithPdfJs(record.url);
-      }
-
-      document.getElementById('previewModal').classList.remove('hidden');
     }
 
     function changeAudioSpeed(speed) { const audio = document.getElementById('mainAudioPlayer'); if (audio) audio.playbackRate = parseFloat(speed); }
