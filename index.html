@@ -8967,6 +8967,46 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
         }
       }
     });
+    // 6. TỰ ĐỘNG BẮT MỌI IFRAME GOOGLE DRIVE KHI MỞ TÀI LIỆU & CHUYỂN SANG PDF.JS
+    const interceptDriveIframe = (iframeEl) => {
+      if (!iframeEl || iframeEl.tagName !== 'IFRAME') return;
+      const src = iframeEl.getAttribute('src') || '';
+      if (src.includes('drive.google.com') && window.extractGoogleDriveFileId(src)) {
+        // Ngăn iframe Drive tải đè lên
+        iframeEl.removeAttribute('src');
+        iframeEl.classList.add('hidden');
+
+        // Lấy tiêu đề tài liệu đang hiển thị trên thanh header của Modal (nếu có)
+        const modalContainer = iframeEl.closest('[id*="Modal"], [id*="Viewer"], .fixed');
+        const headingEl = modalContainer ? modalContainer.querySelector('h2, h3, .font-bold, .font-extrabold') : null;
+        const docTitle = headingEl ? headingEl.textContent.trim() : '';
+
+        window.openGoogleDrivePdfInReader(src, docTitle);
+      }
+    };
+
+    // Quét ngay khi thuộc tính src của bất kỳ iframe nào thay đổi
+    const driveIframeObserver = new MutationObserver((mutations) => {
+      for (const m of mutations) {
+        if (m.type === 'attributes' && m.attributeName === 'src') {
+          interceptDriveIframe(m.target);
+        } else if (m.type === 'childList') {
+          m.addedNodes.forEach((node) => {
+            if (node.tagName === 'IFRAME') interceptDriveIframe(node);
+            else if (node.querySelectorAll) {
+              node.querySelectorAll('iframe[src*="drive.google.com"]').forEach(interceptDriveIframe);
+            }
+          });
+        }
+      }
+    });
+
+    driveIframeObserver.observe(document.body, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ['src']
+    });
   })();
 </script>
 </body>
