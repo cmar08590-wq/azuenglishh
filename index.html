@@ -7689,7 +7689,485 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
         badgeStrip.innerHTML = myBadges.map(b => `<span title="${b.title}: ${b.desc}" class="cursor-help">${b.icon}</span>`).join('');
       }
     };
-  </script>
+    
+  <!-- ========================================================= -->
+<!-- HỆ THỐNG GIAO DIỆN 4 MÙA LỄ HỘI & QUÀ BÍ ẨN TƯƠNG TÁC     -->
+<!-- ========================================================= -->
+<style id="azuSeasonalStyles">
+  /* Lớp nền hạt rơi không cản thao tác bấm */
+  #azuSeasonParticles {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 35;
+    overflow: hidden;
+    transition: opacity 0.4s ease;
+  }
+  /* Tự động ẩn hạt rơi khi mở Modal đọc tài liệu / Quiz để giữ sự tập trung */
+  body.modal-open #azuSeasonParticles,
+  body[data-season="off"] #azuSeasonParticles {
+    opacity: 0 !important;
+  }
+
+  .azu-particle {
+    position: absolute;
+    top: -40px;
+    user-select: none;
+    will-change: transform, opacity;
+    animation: azuSeasonFall linear infinite;
+  }
+  @keyframes azuSeasonFall {
+    0% { transform: translate3d(0, -10vh, 0) rotate(0deg); opacity: 0; }
+    10% { opacity: 0.92; }
+    90% { opacity: 0.92; }
+    100% { transform: translate3d(var(--sway, 40px), 108vh, 0) rotate(360deg); opacity: 0; }
+  }
+  @keyframes azuBubbleRise {
+    0% { transform: translate3d(0, 108vh, 0) scale(0.7); opacity: 0; }
+    15% { opacity: 0.85; }
+    85% { opacity: 0.85; }
+    100% { transform: translate3d(var(--sway, -30px), -10vh, 0) scale(1.1); opacity: 0; }
+  }
+  body[data-season="summer"] .azu-particle {
+    animation-name: azuBubbleRise;
+  }
+
+  /* ========================================================= */
+  /* 1. MÙA GIÁNG SINH (CHRISTMAS) - TUYẾT PHỦ & LỄ HỘI        */
+  /* ========================================================= */
+  body[data-season="christmas"] {
+    background-image: radial-gradient(circle at 15% 10%, rgba(220, 38, 38, 0.14), transparent 35%),
+                      radial-gradient(circle at 85% 15%, rgba(16, 185, 129, 0.14), transparent 35%) !important;
+  }
+  /* Tuyết phủ gợn sóng trên mép trên các thẻ học tập */
+  body[data-season="christmas"] main .rounded-2xl,
+  body[data-season="christmas"] main .rounded-3xl {
+    position: relative;
+    border-color: rgba(186, 230, 253, 0.55) !important;
+    box-shadow: 0 8px 25px -5px rgba(56, 189, 248, 0.15);
+  }
+  body[data-season="christmas"] main .rounded-2xl::before,
+  body[data-season="christmas"] main .rounded-3xl::before {
+    content: "";
+    position: absolute;
+    top: -3px;
+    left: 10px;
+    right: 10px;
+    height: 7px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, rgba(255,255,255,0.95) 0%, rgba(224,242,254,0.9) 35%, rgba(255,255,255,0.98) 70%, rgba(224,242,254,0.85) 100%);
+    box-shadow: 0 3px 8px rgba(255, 255, 255, 0.45);
+    pointer-events: none;
+    z-index: 2;
+  }
+  body[data-season="christmas"] main .rounded-3xl::after {
+    content: "🎄";
+    position: absolute;
+    top: -12px;
+    right: 14px;
+    font-size: 18px;
+    filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3));
+    pointer-events: none;
+    z-index: 3;
+  }
+  body[data-season="christmas"] main .rounded-2xl::after {
+    content: "🍬";
+    position: absolute;
+    top: -10px;
+    right: 12px;
+    font-size: 15px;
+    pointer-events: none;
+    z-index: 3;
+  }
+
+  /* ========================================================= */
+  /* 2. MÙA TẾT NGUYÊN ĐÁN (TET) - ĐỎ VÀNG HOÀNG GIA           */
+  /* ========================================================= */
+  body[data-season="tet"] {
+    background-image: radial-gradient(circle at 20% 10%, rgba(239, 68, 68, 0.18), transparent 40%),
+                      radial-gradient(circle at 80% 15%, rgba(245, 158, 11, 0.18), transparent 40%) !important;
+  }
+  body[data-season="tet"] main .rounded-2xl,
+  body[data-season="tet"] main .rounded-3xl {
+    position: relative;
+    border-color: rgba(251, 191, 36, 0.6) !important;
+    box-shadow: 0 8px 25px -5px rgba(239, 68, 68, 0.18);
+  }
+  body[data-season="tet"] main .rounded-3xl::after {
+    content: "🏮";
+    position: absolute;
+    top: -10px;
+    right: 14px;
+    font-size: 19px;
+    transform-origin: top center;
+    animation: azuLanternSwing 2.5s ease-in-out infinite;
+    pointer-events: none;
+    z-index: 3;
+  }
+  body[data-season="tet"] main .rounded-2xl::after {
+    content: "🌸";
+    position: absolute;
+    top: -9px;
+    right: 12px;
+    font-size: 15px;
+    pointer-events: none;
+    z-index: 3;
+  }
+  @keyframes azuLanternSwing {
+    0%, 100% { transform: rotate(-7deg); }
+    50% { transform: rotate(7deg); }
+  }
+
+  /* ========================================================= */
+  /* 3. MÙA HÈ & MÙA THI (SUMMER) - BIỂN XANH & NẮNG VÀNG      */
+  /* ========================================================= */
+  body[data-season="summer"] {
+    background-image: radial-gradient(circle at 15% 10%, rgba(6, 182, 212, 0.16), transparent 40%),
+                      radial-gradient(circle at 85% 10%, rgba(250, 204, 21, 0.15), transparent 40%) !important;
+  }
+  body[data-season="summer"] main .rounded-2xl,
+  body[data-season="summer"] main .rounded-3xl {
+    position: relative;
+    border-color: rgba(34, 211, 238, 0.5) !important;
+    box-shadow: 0 8px 25px -5px rgba(6, 182, 212, 0.15);
+  }
+  body[data-season="summer"] main .rounded-3xl::after {
+    content: "🌴";
+    position: absolute;
+    top: -12px;
+    right: 14px;
+    font-size: 18px;
+    pointer-events: none;
+    z-index: 3;
+  }
+  body[data-season="summer"] main .rounded-2xl::after {
+    content: "☀️";
+    position: absolute;
+    top: -10px;
+    right: 12px;
+    font-size: 15px;
+    pointer-events: none;
+    z-index: 3;
+  }
+
+  /* ========================================================= */
+  /* 4. MÙA THU & HALLOWEEN (AUTUMN) - CAM & TÍM HUYỀN BÍ      */
+  /* ========================================================= */
+  body[data-season="autumn"] {
+    background-image: radial-gradient(circle at 15% 10%, rgba(249, 115, 22, 0.16), transparent 40%),
+                      radial-gradient(circle at 85% 15%, rgba(168, 85, 247, 0.16), transparent 40%) !important;
+  }
+  body[data-season="autumn"] main .rounded-2xl,
+  body[data-season="autumn"] main .rounded-3xl {
+    position: relative;
+    border-color: rgba(251, 146, 60, 0.55) !important;
+    box-shadow: 0 8px 25px -5px rgba(249, 115, 22, 0.16);
+  }
+  body[data-season="autumn"] main .rounded-3xl::after {
+    content: "🎃";
+    position: absolute;
+    top: -12px;
+    right: 14px;
+    font-size: 18px;
+    pointer-events: none;
+    z-index: 3;
+  }
+  body[data-season="autumn"] main .rounded-2xl::after {
+    content: "🍁";
+    position: absolute;
+    top: -10px;
+    right: 12px;
+    font-size: 15px;
+    pointer-events: none;
+    z-index: 3;
+  }
+
+  /* Phụ kiện đội đầu cho Linh vật */
+  #azuMascotHatBadge {
+    position: absolute;
+    top: -10px;
+    right: -6px;
+    font-size: 14px;
+    transform: rotate(18deg);
+    pointer-events: none;
+    filter: drop-shadow(0 2px 2px rgba(0,0,0,0.4));
+  }
+
+  /* Hộp quà tương tác góc màn hình */
+  @keyframes azuGiftWiggle {
+    0%, 100% { transform: rotate(0deg) scale(1); }
+    20% { transform: rotate(-10deg) scale(1.08); }
+    40% { transform: rotate(10deg) scale(1.08); }
+    60% { transform: rotate(-6deg) scale(1.04); }
+    80% { transform: rotate(6deg) scale(1.04); }
+  }
+  .azu-gift-bounce {
+    animation: azuGiftWiggle 2.2s infinite;
+  }
+</style>
+
+<!-- Lớp hiệu ứng hạt rơi toàn màn hình -->
+<div id="azuSeasonParticles" aria-hidden="true"></div>
+
+<!-- Vật phẩm tương tác vui mỗi ngày (Hộp quà Noel / Bao lì xì / Bí ngô) -->
+<button id="azuDailyMysteryGiftBtn" onclick="claimSeasonalMysteryGift()" class="hidden fixed bottom-36 md:bottom-24 left-4 z-40 group flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-gradient-to-r from-rose-600 via-amber-500 to-rose-600 text-white shadow-2xl border-2 border-white/70 hover:scale-105 transition cursor-pointer azu-gift-bounce" title="Mở quà lễ hội hôm nay!">
+  <span id="azuMysteryGiftIcon" class="text-2xl">🎁</span>
+  <div class="text-left leading-tight">
+    <span class="block text-[10px] font-black uppercase tracking-wider text-amber-100">Quà Lễ Hội</span>
+    <span class="block text-xs font-extrabold">Nhận Coins!</span>
+  </div>
+</button>
+
+<script>
+  (function initAzuSeasonalSystem() {
+    const SEASON_CONFIGS = {
+      christmas: {
+        label: 'Giáng Sinh',
+        btnIcon: '❄️',
+        hat: '🎅',
+        giftIcon: '🎁',
+        giftName: 'Hộp Quà Giáng Sinh',
+        particles: ['❄️', '❅', '✨', '•'],
+        accentBanner: 'from-rose-600 via-red-600 to-emerald-700'
+      },
+      tet: {
+        label: 'Tết Nguyên Đán',
+        btnIcon: '🏮',
+        hat: '🧧',
+        giftIcon: '🧧',
+        giftName: 'Bao Lì Xì Đầu Xuân',
+        particles: ['🌼', '🌸', '✨', '🪙'],
+        accentBanner: 'from-red-600 via-rose-600 to-amber-600'
+      },
+      summer: {
+        label: 'Mùa Hè',
+        btnIcon: '☀️',
+        hat: '🕶️',
+        giftIcon: '🏝️',
+        giftName: 'Rương Kho Báu Biển',
+        particles: ['🫧', '✨', '🐚', '•'],
+        accentBanner: 'from-cyan-600 via-sky-600 to-teal-600'
+      },
+      autumn: {
+        label: 'Thu / Halloween',
+        btnIcon: '🎃',
+        hat: '🧙‍♂️',
+        giftIcon: '🎃',
+        giftName: 'Bí Ngô Ma Thuật',
+        particles: ['🍁', '🍂', '🦇', '✨'],
+        accentBanner: 'from-orange-600 via-amber-600 to-purple-800'
+      },
+      off: {
+        label: 'Mặc định (Tắt)',
+        btnIcon: '🎨',
+        hat: '',
+        giftIcon: '🎁',
+        giftName: 'Quà Hằng Ngày',
+        particles: [],
+        accentBanner: ''
+      }
+    };
+
+    function detectAutoSeason() {
+      const m = new Date().getMonth() + 1;
+      if (m === 12) return 'christmas';
+      if (m === 1 || m === 2) return 'tet';
+      if (m >= 5 && m <= 7) return 'summer';
+      if (m === 9 || m === 10) return 'autumn';
+      // Ngoài các tháng cao điểm, mặc định bật Giáng Sinh để trải nghiệm lễ hội
+      return 'christmas';
+    }
+
+    let savedSeasonPref = localStorage.getItem('azu_season_pref_v1') || 'auto';
+
+    function getActiveSeasonKey() {
+      return savedSeasonPref === 'auto' ? detectAutoSeason() : savedSeasonPref;
+    }
+
+    // 1. Chèn nút chuyển mùa ngay cạnh nút Mặt Trăng / Mặt Trời trên Header
+    function injectHeaderSeasonButton() {
+      if (document.getElementById('azuSeasonHeaderWrap')) return;
+      const darkBtn = document.querySelector('header button[onclick*="toggleDarkMode"], header button i.fa-moon, header button i.fa-sun');
+      const targetBtn = darkBtn ? (darkBtn.tagName === 'BUTTON' ? darkBtn : darkBtn.closest('button')) : null;
+      if (!targetBtn || !targetBtn.parentNode) return;
+
+      const wrap = document.createElement('div');
+      wrap.id = 'azuSeasonHeaderWrap';
+      wrap.className = 'relative inline-block';
+      wrap.innerHTML = `
+        <button id="azuSeasonToggleBtn" type="button" onclick="toggleSeasonDropdown(event)"
+          class="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-amber-500/20 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-base transition cursor-pointer shadow-sm"
+          title="Đổi giao diện theo mùa">
+          <span id="azuSeasonBtnIcon">❄️</span>
+        </button>
+        <div id="azuSeasonDropdown" class="hidden absolute right-0 mt-2 w-48 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl p-1.5 z-[80] text-xs font-bold">
+          <div class="px-2.5 py-1.5 text-[10px] uppercase tracking-wider text-slate-400">Giao diện lễ hội</div>
+          <button type="button" onclick="setAzuSeason('auto')" class="season-opt-btn w-full text-left px-3 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-between text-slate-700 dark:text-slate-200" data-val="auto">
+            <span>🔄 Tự động theo mùa</span>
+          </button>
+          <button type="button" onclick="setAzuSeason('christmas')" class="season-opt-btn w-full text-left px-3 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-between text-slate-700 dark:text-slate-200" data-val="christmas">
+            <span>🎄 Giáng Sinh</span>
+          </button>
+          <button type="button" onclick="setAzuSeason('tet')" class="season-opt-btn w-full text-left px-3 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-between text-slate-700 dark:text-slate-200" data-val="tet">
+            <span>🧧 Tết Nguyên Đán</span>
+          </button>
+          <button type="button" onclick="setAzuSeason('summer')" class="season-opt-btn w-full text-left px-3 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-between text-slate-700 dark:text-slate-200" data-val="summer">
+            <span>☀️ Mùa Hè</span>
+          </button>
+          <button type="button" onclick="setAzuSeason('autumn')" class="season-opt-btn w-full text-left px-3 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-between text-slate-700 dark:text-slate-200" data-val="autumn">
+            <span>🎃 Thu & Halloween</span>
+          </button>
+          <div class="my-1 border-t border-slate-200 dark:border-slate-800"></div>
+          <button type="button" onclick="setAzuSeason('off')" class="season-opt-btn w-full text-left px-3 py-2 rounded-xl hover:bg-rose-500/10 text-rose-500 flex items-center justify-between" data-val="off">
+            <span>🚫 Tắt trang trí</span>
+          </button>
+        </div>
+      `;
+
+      targetBtn.parentNode.insertBefore(wrap, targetBtn.nextSibling);
+
+      // Đóng dropdown khi bấm ra ngoài
+      document.addEventListener('click', (e) => {
+        const dd = document.getElementById('azuSeasonDropdown');
+        if (dd && !wrap.contains(e.target)) dd.classList.add('hidden');
+      });
+    }
+
+    window.toggleSeasonDropdown = function(e) {
+      if (e) e.stopPropagation();
+      const dd = document.getElementById('azuSeasonDropdown');
+      if (dd) dd.classList.toggle('hidden');
+    };
+
+    // 2. Tạo 18 hạt rơi GPU CSS nhẹ nhàng
+    function renderSeasonParticles(cfg) {
+      const container = document.getElementById('azuSeasonParticles');
+      if (!container) return;
+      container.innerHTML = '';
+      if (!cfg.particles || cfg.particles.length === 0) return;
+
+      const count = 18;
+      for (let i = 0; i < count; i++) {
+        const span = document.createElement('span');
+        span.className = 'azu-particle';
+        span.textContent = cfg.particles[i % cfg.particles.length];
+        const left = Math.round(Math.random() * 98);
+        const duration = (8 + Math.random() * 9).toFixed(1);
+        const delay = (-Math.random() * 12).toFixed(1);
+        const size = 11 + Math.round(Math.random() * 10);
+        const sway = (Math.random() > 0.5 ? 1 : -1) * (25 + Math.round(Math.random() * 45));
+
+        span.style.left = `${left}%`;
+        span.style.fontSize = `${size}px`;
+        span.style.animationDuration = `${duration}s`;
+        span.style.animationDelay = `${delay}s`;
+        span.style.setProperty('--sway', `${sway}px`);
+        container.appendChild(span);
+      }
+    }
+
+    // 3. Đội nón lễ hội lên Linh vật Header
+    function applyMascotSeasonalHat(cfg) {
+      const mascotEl = document.getElementById('headerMascotIcon') || document.querySelector('#azuMascotBtn span, button[onclick*="openAzuShop"] .azu-mascot-float');
+      if (!mascotEl) return;
+      const parent = mascotEl.parentElement;
+      if (!parent) return;
+      if (getComputedStyle(parent).position === 'static') parent.style.position = 'relative';
+
+      let hat = document.getElementById('azuMascotHatBadge');
+      if (!cfg.hat) {
+        if (hat) hat.remove();
+        return;
+      }
+      if (!hat) {
+        hat = document.createElement('span');
+        hat.id = 'azuMascotHatBadge';
+        parent.appendChild(hat);
+      }
+      hat.textContent = cfg.hat;
+    }
+
+    // 4. Kiểm tra Hộp Quà Tương Tác Hằng Ngày
+    function updateDailyMysteryGift(seasonKey, cfg) {
+      const btn = document.getElementById('azuDailyMysteryGiftBtn');
+      const iconEl = document.getElementById('azuMysteryGiftIcon');
+      if (!btn || !iconEl) return;
+
+      if (seasonKey === 'off') {
+        btn.classList.add('hidden');
+        return;
+      }
+
+      const todayStr = new Date().toDateString();
+      const claimedDate = localStorage.getItem('azu_seasonal_gift_claimed_date');
+      if (claimedDate === todayStr) {
+        btn.classList.add('hidden');
+      } else {
+        iconEl.textContent = cfg.giftIcon;
+        btn.classList.remove('hidden');
+      }
+    }
+
+    window.claimSeasonalMysteryGift = async function() {
+      const todayStr = new Date().toDateString();
+      if (localStorage.getItem('azu_seasonal_gift_claimed_date') === todayStr) return;
+
+      const seasonKey = getActiveSeasonKey();
+      const cfg = SEASON_CONFIGS[seasonKey] || SEASON_CONFIGS.christmas;
+      const bonusCoins = [15, 20, 25, 30, 40][Math.floor(Math.random() * 5)];
+
+      localStorage.setItem('azu_seasonal_gift_claimed_date', todayStr);
+      const btn = document.getElementById('azuDailyMysteryGiftBtn');
+      if (btn) btn.classList.add('hidden');
+
+      if (typeof rewardAzuCoins === 'function') {
+        await rewardAzuCoins(bonusCoins, `Mở ${cfg.giftName}`);
+      } else {
+        azuProfile.coins = (azuProfile.coins || 0) + bonusCoins;
+        if (typeof syncAllCoinDisplays === 'function') syncAllCoinDisplays();
+      }
+    };
+
+    // 5. Áp dụng mùa được chọn lên toàn bộ trang
+    window.setAzuSeason = function(pref) {
+      savedSeasonPref = pref;
+      localStorage.setItem('azu_season_pref_v1', pref);
+
+      const activeKey = getActiveSeasonKey();
+      const cfg = SEASON_CONFIGS[activeKey] || SEASON_CONFIGS.christmas;
+
+      document.body.setAttribute('data-season', activeKey);
+
+      const btnIcon = document.getElementById('azuSeasonBtnIcon');
+      if (btnIcon) btnIcon.textContent = cfg.btnIcon;
+
+      // Đánh dấu mục đang chọn trong dropdown
+      document.querySelectorAll('.season-opt-btn').forEach(b => {
+        const isSelected = b.dataset.val === savedSeasonPref;
+        b.classList.toggle('bg-indigo-500/15', isSelected);
+        b.classList.toggle('text-indigo-500', isSelected);
+      });
+
+      const dd = document.getElementById('azuSeasonDropdown');
+      if (dd) dd.classList.add('hidden');
+
+      renderSeasonParticles(cfg);
+      applyMascotSeasonalHat(cfg);
+      updateDailyMysteryGift(activeKey, cfg);
+    };
+
+    // Theo dõi khi mở Modal bất kỳ để tự động tạm dừng tuyết rơi khi đang học/đọc bài
+    setInterval(() => {
+      const hasOpenModal = Array.from(document.querySelectorAll('.modal-backdrop, [id$="Modal"]'))
+        .some(m => !m.classList.contains('hidden') && m.offsetParent !== null);
+      document.body.classList.toggle('modal-open', hasOpenModal);
+    }, 500);
+
+    // Khởi chạy ngay lập tức
+    injectHeaderSeasonButton();
+    window.setAzuSeason(savedSeasonPref);
+  })();
+</script>
         
 </body>
 </html>
