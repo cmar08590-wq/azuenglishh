@@ -184,7 +184,23 @@
       <button onclick="toggleDarkMode()" id="themeToggleBtn" class="bg-white/15 hover:bg-white/25 dark:bg-slate-700/70 dark:hover:bg-slate-700 text-white rounded-xl transition-all active:scale-95 flex items-center justify-center w-8 h-8 md:w-9 md:h-9 shrink-0" title="Đổi giao diện">
         <i id="themeIcon" class="fa-solid fa-moon text-xs md:text-sm"></i>
       </button>
-      
+      <div id="azuSeasonHeaderWrap" class="relative inline-block">
+  <button id="azuSeasonToggleBtn" type="button" onclick="toggleSeasonDropdown(event)"
+    class="w-9 h-9 rounded-full bg-slate-800 hover:bg-amber-500/20 border border-slate-700 flex items-center justify-center text-base transition cursor-pointer shadow-sm"
+    title="Đổi giao diện theo mùa">
+    <span id="azuSeasonBtnIcon">❄️</span>
+  </button>
+  <div id="azuSeasonDropdown" class="hidden absolute right-0 mt-2 w-48 rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl p-1.5 z-[80] text-xs font-bold text-slate-200">
+    <div class="px-2.5 py-1.5 text-[10px] uppercase tracking-wider text-slate-400">Giao diện lễ hội</div>
+    <button type="button" onclick="setAzuSeason('auto')" class="season-opt-btn w-full text-left px-3 py-2 rounded-xl hover:bg-slate-800 flex items-center justify-between" data-val="auto"><span>🔄 Tự động theo mùa</span></button>
+    <button type="button" onclick="setAzuSeason('christmas')" class="season-opt-btn w-full text-left px-3 py-2 rounded-xl hover:bg-slate-800 flex items-center justify-between" data-val="christmas"><span>🎄 Giáng Sinh</span></button>
+    <button type="button" onclick="setAzuSeason('tet')" class="season-opt-btn w-full text-left px-3 py-2 rounded-xl hover:bg-slate-800 flex items-center justify-between" data-val="tet"><span>🧧 Tết Nguyên Đán</span></button>
+    <button type="button" onclick="setAzuSeason('summer')" class="season-opt-btn w-full text-left px-3 py-2 rounded-xl hover:bg-slate-800 flex items-center justify-between" data-val="summer"><span>☀️ Mùa Hè</span></button>
+    <button type="button" onclick="setAzuSeason('autumn')" class="season-opt-btn w-full text-left px-3 py-2 rounded-xl hover:bg-slate-800 flex items-center justify-between" data-val="autumn"><span>🎃 Thu & Halloween</span></button>
+    <div class="my-1 border-t border-slate-800"></div>
+    <button type="button" onclick="setAzuSeason('off')" class="season-opt-btn w-full text-left px-3 py-2 rounded-xl hover:bg-rose-500/10 text-rose-400 flex items-center justify-between" data-val="off"><span>🚫 Tắt trang trí</span></button>
+  </div>
+</div>
       <!-- Nút đổi ngôn ngữ EN/ZH -->
       <button onclick="toggleLanguage()" id="langToggleBtn" class="bg-white/15 hover:bg-white/25 dark:bg-indigo-500/20 dark:hover:bg-indigo-500/40 text-white dark:text-indigo-200 border border-white/20 dark:border-indigo-400/30 px-2.5 py-1.5 h-8 md:h-9 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap transition-all active:scale-95 shrink-0" title="Chuyển đổi ngôn ngữ học (Tiếng Anh / Tiếng Trung)">
         <span id="langIcon" class="text-sm leading-none">🇬🇧</span>
