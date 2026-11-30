@@ -8451,18 +8451,102 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
     injectMusicHeaderBtn();
   })();
 
-  // =========================================================
-  // LOGIC 2: THANH BÔI ĐEN DỊCH & FLASHCARD CHO ĐIỆN THOẠI + PC
-  // =========================================================
-  (function initMobileSelectionToolbar() {
+ <!-- ========================================================= -->
+<!-- THANH BÔI ĐEN HỢP NHẤT (ĐỌC + DỊCH + FLASHCARD) - 3 API   -->
+<!-- ========================================================= -->
+<div id="azuMobileSelectionBar" class="hidden fixed bottom-20 md:bottom-auto left-1/2 -translate-x-1/2 md:translate-x-0 z-[95] bg-slate-900/95 backdrop-blur-md border border-indigo-500/70 text-white px-2.5 py-2 rounded-2xl shadow-2xl flex items-center gap-1.5 max-w-[95vw]">
+  <span id="azuSelectedPreviewText" class="text-xs font-bold text-indigo-200 truncate max-w-[90px] sm:max-w-[150px] pl-1"></span>
+  <div class="h-4 w-[1px] bg-slate-700 shrink-0"></div>
+  <button type="button" onclick="speakQuickTranslatedSource()" class="px-2.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 active:scale-95 text-xs font-extrabold flex items-center gap-1 shrink-0 transition" title="Nghe phát âm">
+    <i class="fa-solid fa-volume-high"></i> Đọc
+  </button>
+  <button type="button" onclick="quickTranslateSelectedText()" class="px-2.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-xs font-extrabold flex items-center gap-1 shrink-0 transition">
+    <i class="fa-solid fa-language"></i> Dịch
+  </button>
+  <button type="button" onclick="quickAddSelectedToFlashcard()" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-xs font-extrabold flex items-center gap-1 shrink-0 transition">
+    <i class="fa-solid fa-plus"></i> Flashcard
+  </button>
+  <button type="button" onclick="hideMobileSelectionBar()" class="w-7 h-7 rounded-lg bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center shrink-0">
+    <i class="fa-solid fa-xmark text-xs"></i>
+  </button>
+</div>
+
+<div id="azuQuickTranslatePopup" class="hidden fixed bottom-36 left-1/2 -translate-x-1/2 z-[96] w-[92vw] max-w-md bg-slate-900 border border-indigo-400/60 rounded-2xl p-4 shadow-2xl text-white space-y-2">
+  <div class="flex items-center justify-between">
+    <span class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-400">Dịch Nhanh AZU</span>
+    <div class="flex items-center gap-3">
+      <button type="button" onclick="speakQuickTranslatedSource()" class="text-xs font-bold text-amber-300 hover:text-amber-200"><i class="fa-solid fa-volume-high"></i> Nghe</button>
+      <button type="button" onclick="document.getElementById('azuQuickTranslatePopup').classList.add('hidden')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+  </div>
+  <p id="azuQtSource" class="text-xs font-bold text-slate-300 border-b border-slate-800 pb-1.5"></p>
+  <p id="azuQtResult" class="text-sm font-extrabold text-emerald-300 leading-relaxed">Đang dịch...</p>
+</div>
+
+<script>
+  (function initUnifiedSelectionAndTranslate() {
     let lastSelectedText = '';
     let selectionDebounce = null;
+
+    // Hàm dịch đa kênh (Chạy mượt trên cả iOS/Android 4G không bị chặn CORS)
+    window.azuSmartTranslateToVi = async function(text) {
+      const clean = (text || '').trim();
+      if (!clean) return '';
+      const isChinese = /[\u4e00-\u9fa5]/.test(clean);
+      const sl = isChinese ? 'zh-CN' : 'en';
+
+      // Kênh 1: MyMemory API (Hỗ trợ CORS chuẩn 100% trên mọi trình duyệt mobile)
+      try {
+        const res1 = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(clean)}&langpair=${sl}|vi`);
+        if (res1.ok) {
+          const data1 = await res1.json();
+          const t1 = data1?.responseData?.translatedText;
+          if (t1 && !t1.includes('MYMEMORY WARNING')) return t1;
+        }
+      } catch (e) {}
+
+      // Kênh 2: Google Translate Endpoint
+      try {
+        const res2 = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=${sl}&tl=vi&dt=t&q=${encodeURIComponent(clean)}`);
+        if (res2.ok) {
+          const data2 = await res2.json();
+          if (Array.isArray(data2?.[0])) {
+            return data2[0].map(item => item[0]).join('');
+          }
+        }
+      } catch (e) {}
+
+      // Kênh 3: Lingva Translate dự phòng
+      try {
+        const res3 = await fetch(`https://lingva.ml/api/v1/${sl}/vi/${encodeURIComponent(clean)}`);
+        if (res3.ok) {
+          const data3 = await res3.json();
+          if (data3?.translation) return data3.translation;
+        }
+      } catch (e) {}
+
+      throw new Error('Không thể kết nối máy chủ dịch.');
+    };
+
+    // Ẩn thanh bôi đen cũ của web gốc (thanh chỉ có nút "Đọc") để tránh hiện 2 thanh đè nhau
+    function hideLegacySelectionPopups() {
+      document.querySelectorAll('div, button').forEach(el => {
+        if (el.id === 'azuMobileSelectionBar' || el.closest('#azuMobileSelectionBar')) return;
+        const txt = (el.textContent || '').trim();
+        const style = window.getComputedStyle(el);
+        if ((txt === 'Đọc' || txt === '🔊 Đọc') && (style.position === 'fixed' || style.position === 'absolute')) {
+          const parentBar = el.closest('div');
+          if (parentBar && parentBar.id !== 'azuMobileSelectionBar' && parentBar.textContent.trim().length < 25) {
+            parentBar.style.display = 'none';
+          }
+        }
+      });
+    }
 
     function getCleanSelection() {
       const sel = window.getSelection ? window.getSelection() : null;
       if (!sel || sel.isCollapsed) return '';
       const activeEl = document.activeElement;
-      // Không hiện khi đang gõ trong ô input/textarea
       if (activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA')) return '';
       return sel.toString().replace(/\s+/g, ' ').trim();
     }
@@ -8472,57 +8556,54 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
       const bar = document.getElementById('azuMobileSelectionBar');
       if (!bar) return;
 
-      if (!text || text.length > 300) {
+      if (!text || text.length > 350) {
         bar.classList.add('hidden');
         return;
       }
 
+      hideLegacySelectionPopups();
       lastSelectedText = text;
       const preview = document.getElementById('azuSelectedPreviewText');
       if (preview) preview.textContent = text;
-
       bar.classList.remove('hidden');
 
       const isMobile = window.innerWidth < 768 || ('ontouchstart' in window);
       if (isMobile) {
-        // Trên điện thoại: cố định gọn ở phía dưới màn hình (trên thanh nav) để không đụng thanh Copy/Paste mặc định của iOS/Android
         bar.style.top = '';
         bar.style.left = '50%';
         bar.style.bottom = '84px';
         bar.style.transform = 'translateX(-50%)';
       } else {
-        // Trên máy tính: hiện ngay phía trên vùng chữ bôi đen
         try {
-          const range = window.getSelection().getRangeAt(0);
-          const rect = range.getBoundingClientRect();
-          const topPos = Math.max(64, rect.top - 52);
-          const leftPos = Math.min(window.innerWidth - 260, Math.max(16, rect.left));
+          const rect = window.getSelection().getRangeAt(0).getBoundingClientRect();
           bar.style.bottom = '';
           bar.style.transform = 'none';
-          bar.style.top = `${topPos}px`;
-          bar.style.left = `${leftPos}px`;
+          bar.style.top = `${Math.max(64, rect.top - 52)}px`;
+          bar.style.left = `${Math.min(window.innerWidth - 310, Math.max(16, rect.left))}px`;
         } catch (e) {}
       }
     }
 
     window.hideMobileSelectionBar = function() {
-      const bar = document.getElementById('azuMobileSelectionBar');
-      if (bar) bar.classList.add('hidden');
+      document.getElementById('azuMobileSelectionBar')?.classList.add('hidden');
     };
 
-    // Lắng nghe cả sự kiện cảm ứng (selectionchange / touchend) lẫn chuột (mouseup)
     document.addEventListener('selectionchange', () => {
       clearTimeout(selectionDebounce);
-      selectionDebounce = setTimeout(updateSelectionBarPosition, 280);
+      selectionDebounce = setTimeout(updateSelectionBarPosition, 260);
     });
-    document.addEventListener('touchend', () => {
-      setTimeout(updateSelectionBarPosition, 320);
-    }, { passive: true });
-    document.addEventListener('mouseup', () => {
-      setTimeout(updateSelectionBarPosition, 120);
-    });
+    document.addEventListener('touchend', () => setTimeout(updateSelectionBarPosition, 300), { passive: true });
+    document.addEventListener('mouseup', () => setTimeout(updateSelectionBarPosition, 100));
 
-    // Dịch nhanh đoạn chữ vừa bôi đen
+    window.speakQuickTranslatedSource = function() {
+      const text = lastSelectedText || getCleanSelection() || document.getElementById('azuQtSource')?.textContent;
+      if (!text || !('speechSynthesis' in window)) return;
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = /[\u4e00-\u9fa5]/.test(text) ? 'zh-CN' : 'en-US';
+      window.speechSynthesis.speak(u);
+    };
+
     window.quickTranslateSelectedText = async function() {
       const text = lastSelectedText || getCleanSelection();
       if (!text) return;
@@ -8537,50 +8618,28 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
       }
 
       try {
-        const isChinese = /[\u4e00-\u9fa5]/.test(text);
-        const sl = isChinese ? 'zh-CN' : 'en';
-        const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${sl}&tl=vi&dt=t&q=${encodeURIComponent(text)}`;
-        const resp = await fetch(url);
-        const data = await resp.json();
-        const translated = (data && data[0]) ? data[0].map(item => item[0]).join('') : 'Không dịch được đoạn này.';
+        const translated = await window.azuSmartTranslateToVi(text);
         if (resEl) resEl.textContent = translated;
       } catch (e) {
-        if (resEl) resEl.textContent = 'Lỗi kết nối dịch nhanh, vui lòng thử lại!';
+        if (resEl) resEl.textContent = 'Mạng yếu hoặc bị chặn, vui lòng bấm Dịch lại!';
       }
     };
 
-    window.speakQuickTranslatedSource = function() {
-      const text = document.getElementById('azuQtSource')?.textContent || lastSelectedText;
-      if (!text || !('speechSynthesis' in window)) return;
-      window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = /[\u4e00-\u9fa5]/.test(text) ? 'zh-CN' : 'en-US';
-      window.speechSynthesis.speak(u);
-    };
-
-    // Thêm thẳng từ/câu bôi đen vào bộ Flashcards hiện tại
     window.quickAddSelectedToFlashcard = async function() {
       const word = lastSelectedText || getCleanSelection();
       if (!word) return;
 
       hideMobileSelectionBar();
-      if (typeof showToast === 'function') showToast(`Đang dịch & lưu "${word}" vào Flashcards...`);
+      if (typeof showToast === 'function') showToast(`Đang dịch & lưu "${word}"...`);
 
       let meaning = '';
       try {
-        const isChinese = /[\u4e00-\u9fa5]/.test(word);
-        const sl = isChinese ? 'zh-CN' : 'en';
-        const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${sl}&tl=vi&dt=t&q=${encodeURIComponent(word)}`;
-        const resp = await fetch(url);
-        const data = await resp.json();
-        meaning = (data && data[0]) ? data[0].map(item => item[0]).join('') : '';
+        meaning = await window.azuSmartTranslateToVi(word);
       } catch (e) {}
 
       if (typeof flashcardDecks !== 'undefined' && Array.isArray(flashcardDecks)) {
-        const isChinese = /[\u4e00-\u9fa5]/.test(word);
-        const targetLang = isChinese ? 'zh' : 'en';
+        const targetLang = /[\u4e00-\u9fa5]/.test(word) ? 'zh' : 'en';
         let deck = flashcardDecks.find(d => d.lang === targetLang) || flashcardDecks[0];
-
         if (!deck) {
           deck = { id: 'deck_' + Date.now(), title: 'Từ vựng bôi đen', lang: targetLang, cards: [] };
           flashcardDecks.push(deck);
@@ -8589,7 +8648,7 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
         deck.cards.unshift({
           id: 'card_' + Date.now(),
           front: word,
-          back: meaning || '(Chưa có nghĩa - bấm để sửa)',
+          back: meaning || '(Bấm để thêm nghĩa)',
           example: '',
           mastered: false
         });
@@ -8597,11 +8656,11 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
         if (typeof saveFlashcards === 'function') saveFlashcards();
         if (typeof renderFlashcardDecks === 'function') renderFlashcardDecks();
         if (typeof addXp === 'function') addXp(5);
-        if (typeof showToast === 'function') showToast(`Đã thêm "${word}" → "${meaning}" (+5 XP)!`);
+        if (typeof showToast === 'function') showToast(`Đã lưu "${word}" → "${meaning}" (+5 XP)!`);
       }
     };
   })();
-</script> 
+</script>
   <!-- ========================================================= -->
 <!-- TỐI ƯU GIAO DIỆN & TRẢI NGHIỆM MOBILE TOÀN DIỆN           -->
 <!-- ========================================================= -->
