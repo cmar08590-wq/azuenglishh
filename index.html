@@ -212,6 +212,18 @@
     <i class="fa-solid fa-coins text-[10px]"></i> <span id="headerCoinsCount">500</span>
   </span>
 </button>
+      <!-- Nút Phần 2: Đấu Trường & BXH -->
+<button onclick="openLeaderboardArena()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/40 text-indigo-200 text-xs font-bold transition cursor-pointer">
+  <i class="fa-solid fa-ranking-star text-amber-300"></i>
+  <span class="hidden sm:inline">Đấu Trường</span>
+</button>
+
+<!-- Nút Phần 3: Nhiệm Vụ & Thành Tựu -->
+<button onclick="openDailyQuestsModal()" class="relative flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 text-xs font-bold transition cursor-pointer">
+  <i class="fa-solid fa-scroll text-emerald-300"></i>
+  <span class="hidden sm:inline">Nhiệm Vụ</span>
+  <span id="questRedDot" class="hidden w-2 h-2 rounded-full bg-rose-500 animate-ping"></span>
+</button>
       
       <!-- Tài khoản -->
       <button onclick="openAuthModal()" id="authBtn" class="bg-white/15 hover:bg-white/25 dark:bg-slate-800/90 text-white dark:text-slate-200 border border-white/20 dark:border-slate-700 hover:border-indigo-400 px-2.5 py-1.5 h-8 md:h-9 rounded-xl text-xs font-bold transition-all active:scale-95 flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0">
@@ -2168,13 +2180,15 @@ function closeAzuShop() {
   document.getElementById('azuShopModal').classList.add('hidden');
 }
 
-function switchShopTab(tab) {
-  currentShopTab = tab;
-  document.querySelectorAll('.shop-tab-btn').forEach(btn => {
+let azuShopTab = 'mascots';
+
+function switchAzuShopTab(tab) {
+  azuShopTab = tab;
+  document.querySelectorAll('.azu-shop-tab-btn').forEach(btn => {
     btn.classList.remove('border-purple-500', 'text-purple-400', 'bg-slate-800/60');
     btn.classList.add('border-transparent', 'text-slate-400');
   });
-  const activeBtn = document.getElementById(`tabShop_${tab}`);
+  const activeBtn = document.getElementById(`azuTab_${tab}`);
   if (activeBtn) {
     activeBtn.classList.add('border-purple-500', 'text-purple-400', 'bg-slate-800/60');
     activeBtn.classList.remove('border-transparent', 'text-slate-400');
@@ -2185,8 +2199,7 @@ function switchShopTab(tab) {
 function renderAzuShopItems() {
   const grid = document.getElementById('azuShopGrid');
   if (!grid) return;
-  const items = AZU_SHOP_CATALOG.filter(i => i.category === currentShopTab);
-
+  const items = AZU_SHOP_CATALOG.filter(i => i.category === azuShopTab);
   grid.innerHTML = items.map(item => {
     const isOwned = azuProfile.inventory.includes(item.id);
     const isEquipped =
@@ -6974,5 +6987,424 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
     </div>
   </div>
 </div>
+        <!-- ========================================================= -->
+  <!-- PHẦN 2: MODAL ĐẤU TRƯỜNG & BẢNG XẾP HẠNG GIẢI ĐẤU         -->
+  <!-- ========================================================= -->
+  <div id="leaderboardModal" class="fixed inset-0 z-[60] hidden modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-3xl max-w-2xl w-full p-6 shadow-2xl space-y-5 max-h-[90vh] flex flex-col">
+      <div class="flex justify-between items-center border-b border-slate-200 dark:border-slate-800 pb-4">
+        <div>
+          <span class="text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-500">Mùa giải Tuần Này</span>
+          <h3 class="font-extrabold text-slate-800 dark:text-white text-xl mt-1 flex items-center gap-2">
+            <i class="fa-solid fa-trophy text-amber-400"></i> Đấu Trường Ngoại Ngữ AZU
+          </h3>
+        </div>
+        <button onclick="closeLeaderboardArena()" class="text-slate-400 hover:text-rose-500 bg-slate-100 dark:bg-slate-800 p-2 rounded-xl transition">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <div class="bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 rounded-2xl p-4 text-white flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-lg">
+        <div>
+          <p class="text-xs font-bold text-indigo-100">Hạng đấu hiện tại của bạn</p>
+          <h4 class="text-lg font-black">⚔️ Giải Bạch Kim (Platinum)</h4>
+          <p class="text-[11px] text-white/80 mt-0.5">Top 3 cuối tuần nhận thưởng +300 AZU Coins & Huy hiệu độc quyền!</p>
+        </div>
+        <button onclick="startSpeedChallenge()" class="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black shadow-md transition shrink-0 flex items-center gap-1.5">
+          <i class="fa-solid fa-bolt"></i> Đấu Tốc Độ (+30 XP)
+        </button>
+      </div>
+
+      <div id="leaderboardList" class="flex-1 overflow-y-auto space-y-2.5 pr-1"></div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- PHẦN 3: MODAL NHIỆM VỤ HẰNG NGÀY & THÀNH TỰU               -->
+  <!-- ========================================================= -->
+  <div id="dailyQuestsModal" class="fixed inset-0 z-[60] hidden modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-3xl max-w-xl w-full p-6 shadow-2xl space-y-5 max-h-[90vh] flex flex-col">
+      <div class="flex justify-between items-center border-b border-slate-200 dark:border-slate-800 pb-4">
+        <div>
+          <h3 class="font-extrabold text-slate-800 dark:text-white text-xl flex items-center gap-2">
+            <i class="fa-solid fa-scroll text-emerald-500"></i> Nhiệm Vụ & Thành Tựu
+          </h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Hoàn thành mục tiêu mỗi ngày để nhận AZU Coins nâng cấp linh vật</p>
+        </div>
+        <button onclick="closeDailyQuestsModal()" class="text-slate-400 hover:text-rose-500 bg-slate-100 dark:bg-slate-800 p-2 rounded-xl transition">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2 bg-slate-100 dark:bg-slate-950 p-1 rounded-xl text-xs font-bold">
+        <button onclick="switchQuestTab('daily')" id="qTab_daily" class="py-2 rounded-lg bg-white dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 shadow-sm transition">📅 Nhiệm Vụ Hôm Nay</button>
+        <button onclick="switchQuestTab('achievements')" id="qTab_achievements" class="py-2 rounded-lg text-slate-500 hover:text-slate-800 dark:hover:text-white transition">🏅 Huy Hiệu Thành Tựu</button>
+      </div>
+
+      <div id="dailyQuestsContainer" class="flex-1 overflow-y-auto space-y-3 pr-1"></div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================
+    // 1. VÁ LỖI XUNG ĐỘT CỬA HÀNG AZU (GIAI ĐOẠN 1)
+    // =========================================================
+    let azuShopCurrentTab = 'mascots';
+
+    window.openAzuShop = function() {
+      const modal = document.getElementById('azuShopModal');
+      if (!modal) return;
+      modal.classList.remove('hidden');
+      updateAzuHeaderUI();
+      window.switchShopTab(azuShopCurrentTab);
+    };
+
+    window.closeAzuShop = function() {
+      const modal = document.getElementById('azuShopModal');
+      if (modal) modal.classList.add('hidden');
+    };
+
+    window.switchShopTab = function(tab) {
+      // Nếu là tab của Cửa hàng Gems cũ (themes/avatars/boosts) thì chuyển cho hệ thống Gems
+      if (['themes', 'avatars', 'boosts'].includes(tab)) {
+        currentShopTab = tab;
+        document.querySelectorAll('[id^="shopTab_"]').forEach(b => {
+          b.className = 'flex-1 py-2 text-xs font-bold rounded-lg text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 transition';
+        });
+        const oldBtn = document.getElementById(`shopTab_${tab}`);
+        if (oldBtn) oldBtn.className = 'flex-1 py-2 text-xs font-bold rounded-lg bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-sm transition';
+        if (typeof renderShopItems === 'function') renderShopItems();
+        return;
+      }
+
+      // Tab của Cửa hàng Linh vật & Coins AZU
+      azuShopCurrentTab = tab;
+      document.querySelectorAll('.shop-tab-btn').forEach(btn => {
+        btn.classList.remove('border-purple-500', 'text-purple-400', 'bg-slate-800/60');
+        btn.classList.add('border-transparent', 'text-slate-400');
+      });
+      const activeBtn = document.getElementById(`tabShop_${tab}`);
+      if (activeBtn) {
+        activeBtn.classList.add('border-purple-500', 'text-purple-400', 'bg-slate-800/60');
+        activeBtn.classList.remove('border-transparent', 'text-slate-400');
+      }
+      renderAzuShopItems();
+    };
+
+    window.renderAzuShopItems = function() {
+      const grid = document.getElementById('azuShopGrid');
+      if (!grid || typeof AZU_SHOP_CATALOG === 'undefined') return;
+      const items = AZU_SHOP_CATALOG.filter(i => i.category === azuShopCurrentTab);
+      grid.innerHTML = items.map(item => {
+        const isOwned = azuProfile.inventory.includes(item.id);
+        const isEquipped =
+          (item.type === 'mascot' && azuProfile.active_mascot === item.id) ||
+          (item.type === 'frame' && azuProfile.active_frame === item.id) ||
+          (item.type === 'title' && azuProfile.active_title === item.name.replace('Danh hiệu: ', ''));
+
+        let btnHtml = '';
+        if (item.type === 'powerup') {
+          const countBadge = item.id === 'power_freeze' ? ` (Đang có: ${azuProfile.streak_freezes})` : '';
+          btnHtml = `<button onclick="buyOrEquipItem('${item.id}')" class="w-full py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition cursor-pointer">
+            Mua • ${item.price} Coins${countBadge}
+          </button>`;
+        } else if (isEquipped) {
+          btnHtml = `<button disabled class="w-full py-2 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-bold text-xs">
+            ✓ Đang trang bị
+          </button>`;
+        } else if (isOwned) {
+          btnHtml = `<button onclick="buyOrEquipItem('${item.id}')" class="w-full py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs transition cursor-pointer">
+            Trang bị ngay
+          </button>`;
+        } else {
+          btnHtml = `<button onclick="buyOrEquipItem('${item.id}')" class="w-full py-2 rounded-xl bg-slate-700 hover:bg-amber-500 hover:text-slate-950 text-amber-300 font-bold text-xs transition cursor-pointer">
+            <i class="fa-solid fa-coins mr-1"></i> ${item.price} Coins
+          </button>`;
+        }
+
+        return `
+          <div class="bg-slate-800/80 border border-slate-700/80 rounded-2xl p-4 flex flex-col justify-between gap-3">
+            <div>
+              <div class="w-12 h-12 rounded-2xl bg-slate-900 border border-slate-700 flex items-center justify-center text-2xl mb-3">
+                ${item.icon}
+              </div>
+              <h4 class="font-bold text-white text-sm">${item.name}</h4>
+              <p class="text-xs text-slate-400 mt-1">${item.desc}</p>
+            </div>
+            ${btnHtml}
+          </div>
+        `;
+      }).join('');
+    };
+
+    // =========================================================
+    // 2. CODE PHẦN 2: ĐẤU TRƯỜNG & BẢNG XẾP HẠNG GIẢI ĐẤU
+    // =========================================================
+    const ARENA_BOTS = [
+      { id: 'bot_1', name: 'Minh Anh (IELTS 8.0)', mascot: '🎓', frame: 'frame_gold', title: 'Học Bá Oxford', baseXp: 680 },
+      { id: 'bot_2', name: 'Trần Hoàng HSK 5', mascot: '🐉', frame: 'frame_fire', title: 'Học Bá HSK', baseXp: 540 },
+      { id: 'bot_3', name: 'Linh Chi Vocab', mascot: '🕵️‍♂️', frame: 'frame_neon', title: 'Chiến Thần Từ Vựng', baseXp: 410 },
+      { id: 'bot_4', name: 'Quốc Bảo BEC', mascot: '🐼', frame: 'frame_none', title: 'Học viên AZU', baseXp: 290 },
+      { id: 'bot_5', name: 'Thanh Trúc', mascot: '🦊', frame: 'frame_none', title: 'Học viên AZU', baseXp: 180 },
+      { id: 'bot_6', name: 'Gia Huy', mascot: '🐰', frame: 'frame_none', title: 'Học viên AZU', baseXp: 95 }
+    ];
+
+    function openLeaderboardArena() {
+      document.getElementById('leaderboardModal').classList.remove('hidden');
+      renderLeaderboardArena();
+    }
+
+    function closeLeaderboardArena() {
+      document.getElementById('leaderboardModal').classList.add('hidden');
+    }
+
+    function renderLeaderboardArena() {
+      const listEl = document.getElementById('leaderboardList');
+      if (!listEl) return;
+
+      const activeMascot = (typeof AZU_SHOP_CATALOG !== 'undefined' && AZU_SHOP_CATALOG.find(i => i.id === azuProfile.active_mascot)?.icon) || '🦉';
+      const myName = (typeof currentUserSession !== 'undefined' && currentUserSession) ? currentUserSession.user.email.split('@')[0] : (userData.avatarName || 'Bạn');
+      const myXp = userData.xp || 0;
+
+      let players = ARENA_BOTS.map(b => ({
+        isMe: false,
+        name: b.name,
+        mascot: b.mascot,
+        frame: b.frame,
+        title: b.title,
+        xp: b.baseXp
+      }));
+
+      players.push({
+        isMe: true,
+        name: `${myName} (Bạn)`,
+        mascot: activeMascot,
+        frame: azuProfile.active_frame || 'frame_none',
+        title: azuProfile.active_title || 'Học viên AZU',
+        xp: myXp
+      });
+
+      players.sort((a, b) => b.xp - a.xp);
+
+      listEl.innerHTML = players.map((p, idx) => {
+        const rank = idx + 1;
+        const medal = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : `#${rank}`;
+        const rowBg = p.isMe
+          ? 'bg-indigo-50 dark:bg-indigo-950/60 border-indigo-400 dark:border-indigo-500 ring-1 ring-indigo-400'
+          : 'bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700';
+
+        return `
+          <div class="flex items-center justify-between p-3 rounded-2xl border ${rowBg} transition">
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="w-8 text-center font-black text-sm ${rank <= 3 ? 'text-lg' : 'text-slate-400'}">${medal}</span>
+              <div class="azu-frame-wrapper ${p.frame} w-11 h-11 bg-slate-900 text-xl shrink-0">
+                <span>${p.mascot}</span>
+              </div>
+              <div class="min-w-0">
+                <h4 class="font-extrabold text-sm text-slate-800 dark:text-white truncate">${escapeHtml(p.name)}</h4>
+                <p class="text-[11px] font-bold text-purple-500 dark:text-purple-400 truncate">${escapeHtml(p.title)}</p>
+              </div>
+            </div>
+            <div class="text-right shrink-0">
+              <span class="px-3 py-1 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-300 font-extrabold text-xs">
+                ${p.xp} XP
+              </span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function startSpeedChallenge() {
+      closeLeaderboardArena();
+      const deck = flashcardDecks.find(d => d.lang === currentLanguage && d.cards.length >= 4)
+        || flashcardDecks.find(d => d.cards.length >= 4);
+      if (deck) {
+        activeDeckId = deck.id;
+        startQuiz();
+        showToast('Thử thách Đấu Trường: Hoàn thành Quiz để leo Top BXH!');
+      } else {
+        openFlashcardModal();
+        showToast('Hãy thêm ít nhất 4 thẻ từ vựng để tham gia Đấu Tốc Độ!', 'warning');
+      }
+    }
+
+    // =========================================================
+    // 3. CODE PHẦN 3: NHIỆM VỤ HẰNG NGÀY & HUY HIỆU THÀNH TỰU
+    // =========================================================
+    const DAILY_QUEST_DEFS = [
+      { id: 'q_checkin', title: 'Điểm danh chuyên cần', desc: 'Nhấn nút Streak để giữ chuỗi học tập hôm nay', target: 1, rewardCoins: 50, icon: '🔥' },
+      { id: 'q_vocab', title: 'Chinh phục từ vựng', desc: 'Ôn tập hoặc thêm mới 5 thẻ Flashcards', target: 5, rewardCoins: 80, icon: '🧠' },
+      { id: 'q_practice', title: 'Thực hành kỹ năng', desc: 'Hoàn thành 1 bài Nghe chép, Đọc hiểu hoặc Check bài viết', target: 1, rewardCoins: 100, icon: '✍️' }
+    ];
+
+    const ACHIEVEMENT_DEFS = [
+      { id: 'ach_xp100', title: 'Khởi Đầu Thuận Lợi', desc: 'Đạt mốc 100 XP tích lũy', check: () => (userData.xp || 0) >= 100, rewardCoins: 100, icon: '🌱' },
+      { id: 'ach_xp500', title: 'Học Bá Huyền Thoại', desc: 'Đạt mốc 500 XP tích lũy', check: () => (userData.xp || 0) >= 500, rewardCoins: 300, icon: '👑' },
+      { id: 'ach_streak7', title: 'Kỷ Luật Thép 7 Ngày', desc: 'Duy trì chuỗi Streak 7 ngày liên tiếp', check: () => (userData.streakCount || 0) >= 7, rewardCoins: 250, icon: '⚡' },
+      { id: 'ach_collector', title: 'Nhà Sưu Tầm AZU', desc: 'Sở hữu từ 3 vật phẩm trở lên trong Cửa Hàng', check: () => (azuProfile.inventory || []).length >= 3, rewardCoins: 150, icon: '🎒' }
+    ];
+
+    let questState = JSON.parse(localStorage.getItem('azu_daily_quests_v1') || 'null') || {
+      date: new Date().toDateString(),
+      progress: { q_checkin: 0, q_vocab: 0, q_practice: 0 },
+      claimed: [],
+      claimedAchievements: []
+    };
+    let currentQuestTab = 'daily';
+
+    function ensureTodayQuestReset() {
+      const today = new Date().toDateString();
+      if (questState.date !== today) {
+        questState.date = today;
+        questState.progress = { q_checkin: 0, q_vocab: 0, q_practice: 0 };
+        questState.claimed = [];
+        saveQuestState();
+      }
+      if (userData.lastCheckIn === today) {
+        questState.progress.q_checkin = 1;
+      }
+    }
+
+    function saveQuestState() {
+      localStorage.setItem('azu_daily_quests_v1', JSON.stringify(questState));
+      updateQuestRedDot();
+    }
+
+    function trackQuestProgress(questId, step = 1) {
+      ensureTodayQuestReset();
+      questState.progress[questId] = (questState.progress[questId] || 0) + step;
+      saveQuestState();
+    }
+
+    function updateQuestRedDot() {
+      ensureTodayQuestReset();
+      const dot = document.getElementById('questRedDot');
+      if (!dot) return;
+      const hasDailyClaimable = DAILY_QUEST_DEFS.some(q => (questState.progress[q.id] || 0) >= q.target && !questState.claimed.includes(q.id));
+      const hasAchClaimable = ACHIEVEMENT_DEFS.some(a => a.check() && !questState.claimedAchievements.includes(a.id));
+      dot.classList.toggle('hidden', !(hasDailyClaimable || hasAchClaimable));
+    }
+
+    function openDailyQuestsModal() {
+      ensureTodayQuestReset();
+      document.getElementById('dailyQuestsModal').classList.remove('hidden');
+      renderDailyQuests();
+    }
+
+    function closeDailyQuestsModal() {
+      document.getElementById('dailyQuestsModal').classList.add('hidden');
+    }
+
+    function switchQuestTab(tab) {
+      currentQuestTab = tab;
+      const btnDaily = document.getElementById('qTab_daily');
+      const btnAch = document.getElementById('qTab_achievements');
+      if (tab === 'daily') {
+        btnDaily.className = 'py-2 rounded-lg bg-white dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 shadow-sm transition';
+        btnAch.className = 'py-2 rounded-lg text-slate-500 hover:text-slate-800 dark:hover:text-white transition';
+      } else {
+        btnAch.className = 'py-2 rounded-lg bg-white dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 shadow-sm transition';
+        btnDaily.className = 'py-2 rounded-lg text-slate-500 hover:text-slate-800 dark:hover:text-white transition';
+      }
+      renderDailyQuests();
+    }
+
+    function renderDailyQuests() {
+      const box = document.getElementById('dailyQuestsContainer');
+      if (!box) return;
+
+      if (currentQuestTab === 'daily') {
+        box.innerHTML = DAILY_QUEST_DEFS.map(q => {
+          const cur = Math.min(q.target, questState.progress[q.id] || 0);
+          const pct = Math.round((cur / q.target) * 100);
+          const isDone = cur >= q.target;
+          const isClaimed = questState.claimed.includes(q.id);
+
+          let actionBtn = `<span class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-400 text-xs font-bold">${cur}/${q.target}</span>`;
+          if (isClaimed) {
+            actionBtn = `<span class="px-3 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-500 text-xs font-bold">✓ Đã nhận</span>`;
+          } else if (isDone) {
+            actionBtn = `<button onclick="claimDailyQuest('${q.id}')" class="px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold shadow-md animate-bounce">Nhận +${q.rewardCoins} Coins</button>`;
+          }
+
+          return `
+            <div class="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3 flex-1 min-w-0">
+                <div class="w-11 h-11 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-2xl shrink-0">${q.icon}</div>
+                <div class="flex-1 min-w-0">
+                  <h4 class="font-bold text-sm text-slate-800 dark:text-white">${q.title}</h4>
+                  <p class="text-xs text-slate-500 dark:text-slate-400 truncate">${q.desc}</p>
+                  <div class="w-full bg-slate-200 dark:bg-slate-700 h-1.5 rounded-full mt-2 overflow-hidden">
+                    <div class="bg-emerald-500 h-full transition-all" style="width:${pct}%"></div>
+                  </div>
+                </div>
+              </div>
+              <div class="shrink-0">${actionBtn}</div>
+            </div>
+          `;
+        }).join('');
+      } else {
+        box.innerHTML = ACHIEVEMENT_DEFS.map(a => {
+          const unlocked = a.check();
+          const claimed = questState.claimedAchievements.includes(a.id);
+
+          let btn = `<span class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-400 text-xs font-bold">🔒 Chưa mở</span>`;
+          if (claimed) {
+            btn = `<span class="px-3 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-500 text-xs font-bold">✓ Đã đạt</span>`;
+          } else if (unlocked) {
+            btn = `<button onclick="claimAchievement('${a.id}')" class="px-3.5 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-extrabold shadow-md">Nhận +${a.rewardCoins} Coins</button>`;
+          }
+
+          return `
+            <div class="p-4 rounded-2xl border ${unlocked ? 'border-purple-400/50 bg-purple-50/40 dark:bg-purple-950/20' : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40'} flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-2xl bg-white dark:bg-slate-900 flex items-center justify-center text-2xl">${a.icon}</div>
+                <div>
+                  <h4 class="font-bold text-sm text-slate-800 dark:text-white">${a.title}</h4>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">${a.desc}</p>
+                </div>
+              </div>
+              <div class="shrink-0">${btn}</div>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    async function claimDailyQuest(questId) {
+      const q = DAILY_QUEST_DEFS.find(item => item.id === questId);
+      if (!q || questState.claimed.includes(questId)) return;
+      questState.claimed.push(questId);
+      saveQuestState();
+      await rewardAzuCoins(q.rewardCoins, q.title);
+      renderDailyQuests();
+    }
+
+    async function claimAchievement(achId) {
+      const a = ACHIEVEMENT_DEFS.find(item => item.id === achId);
+      if (!a || !a.check() || questState.claimedAchievements.includes(achId)) return;
+      questState.claimedAchievements.push(achId);
+      saveQuestState();
+      await rewardAzuCoins(a.rewardCoins, `Thành tựu: ${a.title}`);
+      renderDailyQuests();
+    }
+
+    const _origAddXp = window.addXp;
+    window.addXp = function(amount) {
+      let finalAmount = amount;
+      if (azuProfile.xp_boost_until && new Date(azuProfile.xp_boost_until) > new Date()) {
+        finalAmount = amount * 2;
+      }
+      if (typeof _origAddXp === 'function') _origAddXp(finalAmount);
+      if (amount <= 5) trackQuestProgress('q_vocab', 1);
+      if (amount >= 10) trackQuestProgress('q_practice', 1);
+      updateQuestRedDot();
+    };
+
+    ensureTodayQuestReset();
+    updateQuestRedDot();
+  </script>
+        
 </body>
 </html>
