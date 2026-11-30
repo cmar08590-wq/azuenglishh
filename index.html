@@ -201,6 +201,13 @@
     <button type="button" onclick="setAzuSeason('off')" class="season-opt-btn w-full text-left px-3 py-2 rounded-xl hover:bg-rose-500/10 text-rose-400 flex items-center justify-between" data-val="off"><span>🚫 Tắt trang trí</span></button>
   </div>
 </div>
+      <!-- Nút Góc Âm Nhạc & Playlist Spotify -->
+<button id="azuMusicHeaderBtn" type="button" onclick="openAzuMusicModal()"
+  class="w-9 h-9 rounded-full bg-slate-800 hover:bg-emerald-500/20 border border-slate-700 flex items-center justify-center text-emerald-400 text-sm transition cursor-pointer shadow-sm relative"
+  title="Nhạc nền & Playlist Spotify">
+  <i class="fa-solid fa-headphones"></i>
+  <span id="azuMusicPlayingDot" class="hidden absolute top-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
+</button>
       <!-- Nút đổi ngôn ngữ EN/ZH -->
       <button onclick="toggleLanguage()" id="langToggleBtn" class="bg-white/15 hover:bg-white/25 dark:bg-indigo-500/20 dark:hover:bg-indigo-500/40 text-white dark:text-indigo-200 border border-white/20 dark:border-indigo-400/30 px-2.5 py-1.5 h-8 md:h-9 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap transition-all active:scale-95 shrink-0" title="Chuyển đổi ngôn ngữ học (Tiếng Anh / Tiếng Trung)">
         <span id="langIcon" class="text-sm leading-none">🇬🇧</span>
@@ -8185,6 +8192,415 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
     window.setAzuSeason(savedSeasonPref);
   })();
 </script>
-        
+       <!-- ========================================================= -->
+<!-- 1. HỆ THỐNG NHẠC NỀN 4 MÙA & PLAYLIST SPOTIFY             -->
+<!-- ========================================================= -->
+<audio id="azuSeasonBgAudio" loop preload="none"></audio>
+
+<div id="azuMusicModal" class="hidden fixed inset-0 z-[75] modal-backdrop flex items-center justify-center p-4">
+  <div class="bg-slate-900 border border-slate-700/80 rounded-3xl max-w-md w-full p-5 shadow-2xl space-y-4 text-slate-100">
+    <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-500 to-teal-500 flex items-center justify-center text-white shadow">
+          <i class="fa-solid fa-headphones"></i>
+        </div>
+        <div>
+          <h3 class="font-extrabold text-base text-white">Góc Âm Nhạc Học Tập</h3>
+          <p class="text-[11px] text-slate-400">Nhạc nền theo mùa & Playlist Spotify</p>
+        </div>
+      </div>
+      <button onclick="closeAzuMusicModal()" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-rose-500/20 hover:text-rose-400 text-slate-400 flex items-center justify-center transition">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+
+    <!-- Khu vực 1: Nhạc nền MP3 theo mùa -->
+    <div class="p-3.5 rounded-2xl bg-slate-800/70 border border-slate-700/70 space-y-2.5">
+      <div class="flex items-center justify-between">
+        <div>
+          <span class="text-xs font-extrabold text-amber-300 block">🎶 Nhạc Nền Theo Mùa</span>
+          <span id="azuBgTrackLabel" class="text-[11px] text-slate-400">Chế độ: Tự động theo giao diện mùa</span>
+        </div>
+        <button id="azuBgMusicToggleBtn" onclick="toggleSeasonalBgMusic()" class="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold transition flex items-center gap-1.5">
+          <i id="azuBgMusicIcon" class="fa-solid fa-play"></i>
+          <span id="azuBgMusicBtnText">Phát nhạc</span>
+        </button>
+      </div>
+      <div class="flex items-center gap-2.5 pt-1">
+        <i class="fa-solid fa-volume-low text-xs text-slate-400"></i>
+        <input id="azuBgVolumeSlider" type="range" min="0" max="1" step="0.05" value="0.35" oninput="setSeasonalBgVolume(this.value)" class="w-full accent-indigo-500 cursor-pointer h-1.5 bg-slate-700 rounded-lg">
+      </div>
+      <p class="text-[10px] text-slate-400 leading-relaxed">
+        * Mẹo: Tải file <code class="text-indigo-300">christmas-bg.mp3</code>, <code class="text-indigo-300">tet-bg.mp3</code> hoặc <code class="text-indigo-300">lofi-study.mp3</code> lên thư mục gốc GitHub để phát nhạc riêng của bạn.
+      </p>
+    </div>
+
+    <!-- Khu vực 2: Góc Playlist Spotify -->
+    <div class="space-y-2.5">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-extrabold text-emerald-400 flex items-center gap-1.5">
+          <i class="fa-brands fa-spotify text-sm"></i> Playlist Spotify Học Tập
+        </span>
+        <div class="flex gap-1">
+          <button onclick="switchSpotifyPreset('lofi')" class="px-2 py-0.5 rounded-md bg-slate-800 hover:bg-emerald-500/20 text-[10px] font-bold text-slate-300">Lofi Chill</button>
+          <button onclick="switchSpotifyPreset('xmas')" class="px-2 py-0.5 rounded-md bg-slate-800 hover:bg-rose-500/20 text-[10px] font-bold text-slate-300">Giáng Sinh</button>
+          <button onclick="switchSpotifyPreset('piano')" class="px-2 py-0.5 rounded-md bg-slate-800 hover:bg-indigo-500/20 text-[10px] font-bold text-slate-300">Piano</button>
+        </div>
+      </div>
+
+      <div class="flex gap-1.5">
+        <input id="azuCustomSpotifyInput" type="text" placeholder="Dán link Playlist / Bài hát Spotify của bạn..." class="flex-1 px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-slate-200 focus:outline-none focus:border-emerald-500">
+        <button onclick="applyCustomSpotifyUrl()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shrink-0">Mở</button>
+      </div>
+
+      <div class="rounded-2xl overflow-hidden border border-slate-800 bg-slate-950">
+        <iframe id="azuSpotifyIframe" style="border-radius:12px" src="https://open.spotify.com/embed/playlist/0vvXsWCC9xrXsKd4FyS8kM?utm_source=generator&theme=0" width="100%" height="152" frameBorder="0" allowfullscreen="" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ========================================================= -->
+<!-- 2. THANH BÔI ĐEN DỊCH NHANH & THÊM FLASHCARD (MOBILE + PC)-->
+<!-- ========================================================= -->
+<div id="azuMobileSelectionBar" class="hidden fixed bottom-20 md:bottom-auto left-1/2 -translate-x-1/2 md:translate-x-0 z-[85] bg-slate-900/95 backdrop-blur-md border border-indigo-500/60 text-white px-3 py-2 rounded-2xl shadow-2xl flex items-center gap-2 max-w-[94vw]">
+  <span id="azuSelectedPreviewText" class="text-xs font-bold text-indigo-200 truncate max-w-[120px] sm:max-w-[180px] pl-1"></span>
+  <div class="h-4 w-[1px] bg-slate-700 shrink-0"></div>
+  <button type="button" onclick="quickTranslateSelectedText()" class="px-2.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-xs font-extrabold flex items-center gap-1 shrink-0 transition">
+    <i class="fa-solid fa-language"></i> Dịch
+  </button>
+  <button type="button" onclick="quickAddSelectedToFlashcard()" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-xs font-extrabold flex items-center gap-1 shrink-0 transition">
+    <i class="fa-solid fa-plus"></i> Flashcard
+  </button>
+  <button type="button" onclick="hideMobileSelectionBar()" class="w-7 h-7 rounded-lg bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center shrink-0">
+    <i class="fa-solid fa-xmark text-xs"></i>
+  </button>
+</div>
+
+<!-- Popover hiển thị kết quả dịch nhanh ngay trên màn hình -->
+<div id="azuQuickTranslatePopup" class="hidden fixed bottom-36 left-1/2 -translate-x-1/2 z-[86] w-[92vw] max-w-md bg-slate-900 border border-indigo-400/50 rounded-2xl p-4 shadow-2xl text-white space-y-2">
+  <div class="flex items-center justify-between">
+    <span class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-400">Dịch Nhanh AZU</span>
+    <div class="flex items-center gap-2">
+      <button type="button" onclick="speakQuickTranslatedSource()" class="text-xs text-amber-300 hover:text-amber-200"><i class="fa-solid fa-volume-high"></i> Nghe</button>
+      <button type="button" onclick="document.getElementById('azuQuickTranslatePopup').classList.add('hidden')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+  </div>
+  <p id="azuQtSource" class="text-xs font-bold text-slate-300 border-b border-slate-800 pb-1.5"></p>
+  <p id="azuQtResult" class="text-sm font-extrabold text-emerald-300 leading-relaxed">Đang dịch...</p>
+</div>
+
+<script>
+  // =========================================================
+  // LOGIC 1: NHẠC NỀN 4 MÙA & PLAYLIST SPOTIFY
+  // =========================================================
+  (function initAzuMusicAndSpotify() {
+    const SEASON_AUDIO_FILES = {
+      christmas: ['christmas-bg.mp3', 'lofi-study.mp3'],
+      tet: ['tet-bg.mp3', 'lofi-study.mp3'],
+      summer: ['summer-bg.mp3', 'lofi-study.mp3'],
+      autumn: ['autumn-bg.mp3', 'lofi-study.mp3'],
+      off: ['lofi-study.mp3']
+    };
+
+    const SPOTIFY_PRESETS = {
+      lofi: 'https://open.spotify.com/embed/playlist/0vvXsWCC9xrXsKd4FyS8kM?utm_source=generator&theme=0',
+      xmas: 'https://open.spotify.com/embed/playlist/37i9dQZF1DX6R7QUWePReA?utm_source=generator&theme=0',
+      piano: 'https://open.spotify.com/embed/playlist/37i9dQZF1DX4sWSpwq3LiO?utm_source=generator&theme=0'
+    };
+
+    let isBgPlaying = false;
+    let synthTimer = null;
+    let audioCtx = null;
+
+    // Chèn nút Headphones ngay cạnh nút Chuyển Mùa trên Header
+    function injectMusicHeaderBtn() {
+      if (document.getElementById('azuMusicHeaderBtn')) return;
+      const seasonWrap = document.getElementById('azuSeasonHeaderWrap');
+      const anchor = seasonWrap || document.getElementById('themeToggleBtn');
+      if (!anchor || !anchor.parentNode) return;
+
+      const btn = document.createElement('button');
+      btn.id = 'azuMusicHeaderBtn';
+      btn.type = 'button';
+      btn.onclick = openAzuMusicModal;
+      btn.className = 'w-9 h-9 rounded-full bg-slate-800 hover:bg-emerald-500/20 border border-slate-700 flex items-center justify-center text-emerald-400 text-sm transition cursor-pointer shadow-sm relative';
+      btn.title = 'Nhạc nền & Playlist Spotify';
+      btn.innerHTML = `<i class="fa-solid fa-headphones"></i><span id="azuMusicPlayingDot" class="hidden absolute top-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>`;
+      anchor.parentNode.insertBefore(btn, anchor.nextSibling);
+    }
+
+    window.openAzuMusicModal = function() {
+      document.getElementById('azuMusicModal').classList.remove('hidden');
+    };
+    window.closeAzuMusicModal = function() {
+      document.getElementById('azuMusicModal').classList.add('hidden');
+    };
+
+    // Âm thanh Ambient Piano nhẹ dự phòng nếu bạn chưa tải file MP3 lên GitHub
+    function startAmbientSynthFallback() {
+      stopAmbientSynthFallback();
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) return;
+      audioCtx = audioCtx || new AudioContextClass();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+
+      const notes = [261.63, 329.63, 392.00, 493.88, 523.25, 392.00, 329.63];
+      let step = 0;
+      const playNote = () => {
+        if (!isBgPlaying || !audioCtx) return;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        const vol = parseFloat(document.getElementById('azuBgVolumeSlider')?.value || '0.35') * 0.12;
+        osc.type = 'sine';
+        osc.frequency.value = notes[step % notes.length];
+        gain.gain.setValueAtTime(0.0001, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(Math.max(0.001, vol), audioCtx.currentTime + 0.4);
+        gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 2.4);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 2.5);
+        step++;
+      };
+      playNote();
+      synthTimer = setInterval(playNote, 2600);
+    }
+
+    function stopAmbientSynthFallback() {
+      if (synthTimer) { clearInterval(synthTimer); synthTimer = null; }
+    }
+
+    window.toggleSeasonalBgMusic = async function() {
+      const audio = document.getElementById('azuSeasonBgAudio');
+      const icon = document.getElementById('azuBgMusicIcon');
+      const text = document.getElementById('azuBgMusicBtnText');
+      const dot = document.getElementById('azuMusicPlayingDot');
+
+      if (isBgPlaying) {
+        isBgPlaying = false;
+        audio.pause();
+        stopAmbientSynthFallback();
+        if (icon) icon.className = 'fa-solid fa-play';
+        if (text) text.textContent = 'Phát nhạc';
+        if (dot) dot.classList.add('hidden');
+        return;
+      }
+
+      isBgPlaying = true;
+      if (icon) icon.className = 'fa-solid fa-pause';
+      if (text) text.textContent = 'Tạm dừng';
+      if (dot) dot.classList.remove('hidden');
+
+      const season = document.body.getAttribute('data-season') || 'christmas';
+      const candidates = SEASON_AUDIO_FILES[season] || ['lofi-study.mp3'];
+      audio.volume = parseFloat(document.getElementById('azuBgVolumeSlider')?.value || '0.35');
+
+      // Thử phát file MP3 trên repo; nếu chưa có file MP3 sẽ tự chuyển sang giai điệu Piano êm dịu
+      let loadedMp3 = false;
+      for (const file of candidates) {
+        try {
+          audio.src = file;
+          await audio.play();
+          loadedMp3 = true;
+          document.getElementById('azuBgTrackLabel').textContent = `Đang phát: ${file}`;
+          break;
+        } catch (e) {}
+      }
+      if (!loadedMp3) {
+        document.getElementById('azuBgTrackLabel').textContent = 'Đang phát: Giai điệu Piano Thư Giãn';
+        startAmbientSynthFallback();
+      }
+    };
+
+    window.setSeasonalBgVolume = function(val) {
+      const audio = document.getElementById('azuSeasonBgAudio');
+      if (audio) audio.volume = parseFloat(val);
+    };
+
+    window.switchSpotifyPreset = function(key) {
+      const iframe = document.getElementById('azuSpotifyIframe');
+      if (iframe && SPOTIFY_PRESETS[key]) {
+        iframe.src = SPOTIFY_PRESETS[key];
+        localStorage.setItem('azu_spotify_embed_url', SPOTIFY_PRESETS[key]);
+      }
+    };
+
+    window.applyCustomSpotifyUrl = function() {
+      const raw = (document.getElementById('azuCustomSpotifyInput')?.value || '').trim();
+      if (!raw) return;
+      // Chuyển link https://open.spotify.com/playlist/xyz -> https://open.spotify.com/embed/playlist/xyz
+      const embedUrl = raw.includes('/embed/')
+        ? raw
+        : raw.replace('open.spotify.com/', 'open.spotify.com/embed/');
+      const iframe = document.getElementById('azuSpotifyIframe');
+      if (iframe) {
+        iframe.src = embedUrl;
+        localStorage.setItem('azu_spotify_embed_url', embedUrl);
+        if (typeof showToast === 'function') showToast('Đã cập nhật Playlist Spotify của bạn!');
+      }
+    };
+
+    // Khôi phục link Spotify đã lưu
+    const savedSpotify = localStorage.getItem('azu_spotify_embed_url');
+    if (savedSpotify) {
+      const iframe = document.getElementById('azuSpotifyIframe');
+      if (iframe) iframe.src = savedSpotify;
+    }
+
+    injectMusicHeaderBtn();
+  })();
+
+  // =========================================================
+  // LOGIC 2: THANH BÔI ĐEN DỊCH & FLASHCARD CHO ĐIỆN THOẠI + PC
+  // =========================================================
+  (function initMobileSelectionToolbar() {
+    let lastSelectedText = '';
+    let selectionDebounce = null;
+
+    function getCleanSelection() {
+      const sel = window.getSelection ? window.getSelection() : null;
+      if (!sel || sel.isCollapsed) return '';
+      const activeEl = document.activeElement;
+      // Không hiện khi đang gõ trong ô input/textarea
+      if (activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA')) return '';
+      return sel.toString().replace(/\s+/g, ' ').trim();
+    }
+
+    function updateSelectionBarPosition() {
+      const text = getCleanSelection();
+      const bar = document.getElementById('azuMobileSelectionBar');
+      if (!bar) return;
+
+      if (!text || text.length > 300) {
+        bar.classList.add('hidden');
+        return;
+      }
+
+      lastSelectedText = text;
+      const preview = document.getElementById('azuSelectedPreviewText');
+      if (preview) preview.textContent = text;
+
+      bar.classList.remove('hidden');
+
+      const isMobile = window.innerWidth < 768 || ('ontouchstart' in window);
+      if (isMobile) {
+        // Trên điện thoại: cố định gọn ở phía dưới màn hình (trên thanh nav) để không đụng thanh Copy/Paste mặc định của iOS/Android
+        bar.style.top = '';
+        bar.style.left = '50%';
+        bar.style.bottom = '84px';
+        bar.style.transform = 'translateX(-50%)';
+      } else {
+        // Trên máy tính: hiện ngay phía trên vùng chữ bôi đen
+        try {
+          const range = window.getSelection().getRangeAt(0);
+          const rect = range.getBoundingClientRect();
+          const topPos = Math.max(64, rect.top - 52);
+          const leftPos = Math.min(window.innerWidth - 260, Math.max(16, rect.left));
+          bar.style.bottom = '';
+          bar.style.transform = 'none';
+          bar.style.top = `${topPos}px`;
+          bar.style.left = `${leftPos}px`;
+        } catch (e) {}
+      }
+    }
+
+    window.hideMobileSelectionBar = function() {
+      const bar = document.getElementById('azuMobileSelectionBar');
+      if (bar) bar.classList.add('hidden');
+    };
+
+    // Lắng nghe cả sự kiện cảm ứng (selectionchange / touchend) lẫn chuột (mouseup)
+    document.addEventListener('selectionchange', () => {
+      clearTimeout(selectionDebounce);
+      selectionDebounce = setTimeout(updateSelectionBarPosition, 280);
+    });
+    document.addEventListener('touchend', () => {
+      setTimeout(updateSelectionBarPosition, 320);
+    }, { passive: true });
+    document.addEventListener('mouseup', () => {
+      setTimeout(updateSelectionBarPosition, 120);
+    });
+
+    // Dịch nhanh đoạn chữ vừa bôi đen
+    window.quickTranslateSelectedText = async function() {
+      const text = lastSelectedText || getCleanSelection();
+      if (!text) return;
+
+      const popup = document.getElementById('azuQuickTranslatePopup');
+      const srcEl = document.getElementById('azuQtSource');
+      const resEl = document.getElementById('azuQtResult');
+      if (popup && srcEl && resEl) {
+        srcEl.textContent = text;
+        resEl.textContent = 'Đang dịch...';
+        popup.classList.remove('hidden');
+      }
+
+      try {
+        const isChinese = /[\u4e00-\u9fa5]/.test(text);
+        const sl = isChinese ? 'zh-CN' : 'en';
+        const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${sl}&tl=vi&dt=t&q=${encodeURIComponent(text)}`;
+        const resp = await fetch(url);
+        const data = await resp.json();
+        const translated = (data && data[0]) ? data[0].map(item => item[0]).join('') : 'Không dịch được đoạn này.';
+        if (resEl) resEl.textContent = translated;
+      } catch (e) {
+        if (resEl) resEl.textContent = 'Lỗi kết nối dịch nhanh, vui lòng thử lại!';
+      }
+    };
+
+    window.speakQuickTranslatedSource = function() {
+      const text = document.getElementById('azuQtSource')?.textContent || lastSelectedText;
+      if (!text || !('speechSynthesis' in window)) return;
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = /[\u4e00-\u9fa5]/.test(text) ? 'zh-CN' : 'en-US';
+      window.speechSynthesis.speak(u);
+    };
+
+    // Thêm thẳng từ/câu bôi đen vào bộ Flashcards hiện tại
+    window.quickAddSelectedToFlashcard = async function() {
+      const word = lastSelectedText || getCleanSelection();
+      if (!word) return;
+
+      hideMobileSelectionBar();
+      if (typeof showToast === 'function') showToast(`Đang dịch & lưu "${word}" vào Flashcards...`);
+
+      let meaning = '';
+      try {
+        const isChinese = /[\u4e00-\u9fa5]/.test(word);
+        const sl = isChinese ? 'zh-CN' : 'en';
+        const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${sl}&tl=vi&dt=t&q=${encodeURIComponent(word)}`;
+        const resp = await fetch(url);
+        const data = await resp.json();
+        meaning = (data && data[0]) ? data[0].map(item => item[0]).join('') : '';
+      } catch (e) {}
+
+      if (typeof flashcardDecks !== 'undefined' && Array.isArray(flashcardDecks)) {
+        const isChinese = /[\u4e00-\u9fa5]/.test(word);
+        const targetLang = isChinese ? 'zh' : 'en';
+        let deck = flashcardDecks.find(d => d.lang === targetLang) || flashcardDecks[0];
+
+        if (!deck) {
+          deck = { id: 'deck_' + Date.now(), title: 'Từ vựng bôi đen', lang: targetLang, cards: [] };
+          flashcardDecks.push(deck);
+        }
+
+        deck.cards.unshift({
+          id: 'card_' + Date.now(),
+          front: word,
+          back: meaning || '(Chưa có nghĩa - bấm để sửa)',
+          example: '',
+          mastered: false
+        });
+
+        if (typeof saveFlashcards === 'function') saveFlashcards();
+        if (typeof renderFlashcardDecks === 'function') renderFlashcardDecks();
+        if (typeof addXp === 'function') addXp(5);
+        if (typeof showToast === 'function') showToast(`Đã thêm "${word}" → "${meaning}" (+5 XP)!`);
+      }
+    };
+  })();
+</script> 
 </body>
 </html>
