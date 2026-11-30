@@ -7518,7 +7518,177 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
       } catch (e) {}
       syncAllCoinDisplays();
     })();
-    
+    // =========================================================
+    // NÂNG CẤP HỆ THỐNG HUY HIỆU ĐẶC SẮC & THEO MÙA (CUSTOM BADGES)
+    // =========================================================
+    function getSeasonalBadgeDef() {
+      const month = new Date().getMonth() + 1; // 1 - 12
+      if (month === 1 || month === 2) {
+        return { id: 'season_tet', title: 'Lộc Xuân Khai Bút', desc: 'Sự kiện Tết: Hoàn thành ít nhất 1 bài học đầu xuân', icon: '🧧', rarity: 'seasonal', rewardCoins: 200, check: () => (userData.xp || 0) >= 10 };
+      }
+      if (month >= 5 && month <= 7) {
+        return { id: 'season_summer', title: 'Chinh Phục Vũ Môn', desc: 'Sự kiện Mùa Thi: Tích lũy từ 300 XP trở lên', icon: '🎓', rarity: 'seasonal', rewardCoins: 250, check: () => (userData.xp || 0) >= 300 };
+      }
+      if (month === 10) {
+        return { id: 'season_halloween', title: 'Phù Thủy Ngôn Ngữ', desc: 'Sự kiện Halloween: Đạt 150 XP trong tháng 10', icon: '🎃', rarity: 'seasonal', rewardCoins: 200, check: () => (userData.xp || 0) >= 150 };
+      }
+      if (month === 12) {
+        return { id: 'season_xmas', title: 'Tuần Lộc Tri Thức', desc: 'Sự kiện Giáng Sinh: Duy trì Streak từ 3 ngày trở lên', icon: '🎄', rarity: 'seasonal', rewardCoins: 250, check: () => (userData.streakCount || 0) >= 3 };
+      }
+      // Tháng 3, 4, 8, 9, 11: Sự kiện Mùa Tựu Trường / Bứt Tốc Cuối Năm
+      return { id: 'season_sprint', title: 'Chiến Binh Bứt Tốc', desc: 'Sự kiện Đặc Biệt: Đạt 50 XP để mở khóa huy hiệu mùa này', icon: '⚡', rarity: 'seasonal', rewardCoins: 180, check: () => (userData.xp || 0) >= 50 };
+    }
+
+    // Ghi đè danh sách ACHIEVEMENT_DEFS phong phú hơn
+    ACHIEVEMENT_DEFS.length = 0;
+    ACHIEVEMENT_DEFS.push(
+      getSeasonalBadgeDef(),
+      { id: 'ach_xp100', title: 'Khởi Đầu Thuận Lợi', desc: 'Đạt mốc 100 XP tích lũy', icon: '🌱', rarity: 'common', rewardCoins: 100, check: () => (userData.xp || 0) >= 100 },
+      { id: 'ach_bilingual', title: 'Song Ngữ Anh - Trung', desc: 'Sở hữu thẻ từ vựng ở cả tiếng Anh và tiếng Trung', icon: '🌐', rarity: 'rare', rewardCoins: 150, check: () => {
+        const langs = new Set((typeof flashcardDecks !== 'undefined' ? flashcardDecks : []).filter(d => d.cards && d.cards.length > 0).map(d => d.lang));
+        return langs.has('en') && langs.has('zh');
+      }},
+      { id: 'ach_vocab50', title: 'Thợ Săn Từ Vựng', desc: 'Tích lũy tổng cộng từ 30 thẻ Flashcards trở lên', icon: '📖', rarity: 'rare', rewardCoins: 150, check: () => {
+        const totalCards = (typeof flashcardDecks !== 'undefined' ? flashcardDecks : []).reduce((sum, d) => sum + (d.cards ? d.cards.length : 0), 0);
+        return totalCards >= 30;
+      }},
+      { id: 'ach_nightowl', title: 'Cú Đêm Cần Mẫn', desc: 'Học tập chăm chỉ vào khung giờ đêm (22h - 4h sáng)', icon: '🦉', rarity: 'rare', rewardCoins: 120, check: () => {
+        const h = new Date().getHours();
+        return (h >= 22 || h <= 4) && (userData.xp || 0) > 0;
+      }},
+      { id: 'ach_streak7', title: 'Kỷ Luật Thép 7 Ngày', desc: 'Duy trì chuỗi Streak 7 ngày liên tiếp', icon: '🔥', rarity: 'epic', rewardCoins: 250, check: () => (userData.streakCount || 0) >= 7 },
+      { id: 'ach_collector', title: 'Nhà Sưu Tầm AZU', desc: 'Sở hữu từ 3 vật phẩm trở lên trong Cửa Hàng', icon: '🎒', rarity: 'rare', rewardCoins: 150, check: () => (azuProfile.inventory || []).length >= 3 },
+      { id: 'ach_xp500', title: 'Học Bá Huyền Thoại', desc: 'Đạt mốc 500 XP tích lũy', icon: '👑', rarity: 'epic', rewardCoins: 300, check: () => (userData.xp || 0) >= 500 }
+    );
+
+    // Lấy danh sách các huy hiệu bạn đã mở khóa (để trưng bày trên BXH & Hồ sơ)
+    function getUnlockedUserBadges() {
+      return ACHIEVEMENT_DEFS.filter(a => a.check() || (questState.claimedAchievements || []).includes(a.id));
+    }
+
+    // 1. Nâng cấp giao diện Tab Huy Hiệu Thành Tựu: Có khu vực "Tủ Huy Hiệu Của Bạn" ở trên cùng
+    const _origRenderDailyQuests = window.renderDailyQuests;
+    window.renderDailyQuests = function() {
+      if (currentQuestTab !== 'achievements') {
+        if (typeof _origRenderDailyQuests === 'function') _origRenderDailyQuests();
+        return;
+      }
+
+      const box = document.getElementById('dailyQuestsContainer');
+      if (!box) return;
+
+      const unlockedList = getUnlockedUserBadges();
+      const showcaseHtml = `
+        <div class="p-4 rounded-2xl bg-gradient-to-r from-slate-900 via-indigo-950 to-purple-950 border border-indigo-500/40 text-white mb-2 shadow-inner">
+          <div class="flex items-center justify-between mb-2.5">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-amber-300">✨ Tủ Trưng Bày Huy Hiệu (${unlockedList.length}/${ACHIEVEMENT_DEFS.length})</span>
+            <span class="text-[10px] text-indigo-200">Hiển thị công khai trên BXH</span>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            ${ACHIEVEMENT_DEFS.map(b => {
+              const isOwned = b.check() || (questState.claimedAchievements || []).includes(b.id);
+              return `
+                <div title="${b.title}: ${b.desc}" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-bold transition ${
+                  isOwned
+                    ? 'bg-white/15 border-amber-400/60 text-white shadow-sm'
+                    : 'bg-slate-950/60 border-slate-800 text-slate-500 opacity-50 grayscale'
+                }">
+                  <span class="text-base">${b.icon}</span>
+                  <span class="text-[11px]">${b.title}</span>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+
+      const rarityStyles = {
+        seasonal: { label: 'THEO MÙA', cls: 'bg-rose-500/20 text-rose-400 border-rose-500/40' },
+        epic: { label: 'SỬ THI', cls: 'bg-amber-500/20 text-amber-400 border-amber-500/40' },
+        rare: { label: 'HIẾM', cls: 'bg-indigo-500/20 text-indigo-400 border-indigo-500/40' },
+        common: { label: 'CƠ BẢN', cls: 'bg-slate-500/20 text-slate-400 border-slate-500/40' }
+      };
+
+      const cardsHtml = ACHIEVEMENT_DEFS.map(a => {
+        const unlocked = a.check();
+        const claimed = (questState.claimedAchievements || []).includes(a.id);
+        const rStyle = rarityStyles[a.rarity] || rarityStyles.common;
+
+        let btn = `<span class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-400 text-xs font-bold">🔒 Chưa mở</span>`;
+        if (claimed) {
+          btn = `<span class="px-3 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-500 text-xs font-bold">✓ Đã trưng bày</span>`;
+        } else if (unlocked) {
+          btn = `<button onclick="claimAchievement('${a.id}')" class="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-purple-600 to-pink-600 hover:opacity-90 text-white text-xs font-extrabold shadow-md animate-pulse">Nhận +${a.rewardCoins} Coins</button>`;
+        }
+
+        return `
+          <div class="p-3.5 rounded-2xl border ${unlocked ? 'border-purple-400/60 bg-purple-50/40 dark:bg-purple-950/25' : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40'} flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-12 h-12 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-2xl shrink-0 ${unlocked ? '' : 'grayscale opacity-60'}">${a.icon}</div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <h4 class="font-bold text-sm text-slate-800 dark:text-white">${a.title}</h4>
+                  <span class="px-1.5 py-0.5 text-[9px] font-black rounded border ${rStyle.cls}">${rStyle.label}</span>
+                </div>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${a.desc}</p>
+              </div>
+            </div>
+            <div class="shrink-0">${btn}</div>
+          </div>
+        `;
+      }).join('');
+
+      box.innerHTML = showcaseHtml + cardsHtml;
+    };
+
+    // 2. Gắn Huy Hiệu lên Bảng Xếp Hạng Đấu Trường & Hồ Sơ Cửa Hàng
+    const _origRenderLeaderboardArena = window.renderLeaderboardArena;
+    window.renderLeaderboardArena = function() {
+      if (typeof _origRenderLeaderboardArena === 'function') _origRenderLeaderboardArena();
+
+      const listEl = document.getElementById('leaderboardList');
+      if (!listEl) return;
+
+      const myBadges = getUnlockedUserBadges().slice(0, 3).map(b => `<span title="${b.title}" class="cursor-help">${b.icon}</span>`).join('');
+      const botBadgesMap = {
+        'Minh Anh (IELTS 8.0)': '👑🎓🔥',
+        'Trần Hoàng HSK 5': '🐉🌐⚡',
+        'Linh Chi Vocab': '📖🦉',
+        'Quốc Bảo BEC': '🌱',
+        'Thanh Trúc': '⚡',
+        'Gia Huy': ''
+      };
+
+      // Chèn dải icon huy hiệu vào ngay sau tên từng người chơi trên BXH
+      listEl.querySelectorAll('h4').forEach(h4 => {
+        if (h4.dataset.badgeInjected) return;
+        h4.dataset.badgeInjected = '1';
+        const rawName = h4.textContent.trim();
+        if (rawName.includes('(Bạn)')) {
+          if (myBadges) h4.insertAdjacentHTML('beforeend', ` <span class="inline-flex items-center gap-0.5 ml-1 text-xs bg-amber-500/15 px-1.5 py-0.5 rounded-md">${myBadges}</span>`);
+        } else if (botBadgesMap[rawName]) {
+          h4.insertAdjacentHTML('beforeend', ` <span class="inline-flex items-center gap-0.5 ml-1 text-xs opacity-90">${botBadgesMap[rawName]}</span>`);
+        }
+      });
+    };
+
+    // Hiển thị dải huy hiệu trong Hồ sơ Cửa Hàng (dưới Danh hiệu)
+    const _origOpenAzuShop = window.openAzuShop;
+    window.openAzuShop = function() {
+      if (typeof _origOpenAzuShop === 'function') _origOpenAzuShop();
+      const titleEl = document.getElementById('shopPreviewTitle');
+      if (titleEl) {
+        let badgeStrip = document.getElementById('shopProfileBadgesStrip');
+        if (!badgeStrip) {
+          badgeStrip = document.createElement('span');
+          badgeStrip.id = 'shopProfileBadgesStrip';
+          badgeStrip.className = 'ml-1.5 inline-flex items-center gap-1 text-xs';
+          titleEl.parentNode.appendChild(badgeStrip);
+        }
+        const myBadges = getUnlockedUserBadges();
+        badgeStrip.innerHTML = myBadges.map(b => `<span title="${b.title}: ${b.desc}" class="cursor-help">${b.icon}</span>`).join('');
+      }
+    };
   </script>
         
 </body>
