@@ -8448,27 +8448,27 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
     injectMusicHeaderBtn();
   })();
 
- <!-- ========================================================= -->
+<!-- ========================================================= -->
 <!-- THANH BÔI ĐEN HỢP NHẤT (ĐỌC + DỊCH + FLASHCARD) - 3 API   -->
 <!-- ========================================================= -->
-<div id="azuMobileSelectionBar" class="hidden fixed bottom-20 md:bottom-auto left-1/2 -translate-x-1/2 md:translate-x-0 z-[95] bg-slate-900/95 backdrop-blur-md border border-indigo-500/70 text-white px-2.5 py-2 rounded-2xl shadow-2xl flex items-center gap-1.5 max-w-[95vw]">
+<div id="azuMobileSelectionBar" class="hidden fixed bottom-6 md:bottom-auto left-1/2 -translate-x-1/2 md:translate-x-0 z-[2147483647] bg-slate-900/95 backdrop-blur-md border border-indigo-500/70 text-white px-2.5 py-2 rounded-2xl shadow-2xl flex items-center gap-1.5 max-w-[95vw]">
   <span id="azuSelectedPreviewText" class="text-xs font-bold text-indigo-200 truncate max-w-[90px] sm:max-w-[150px] pl-1"></span>
   <div class="h-4 w-[1px] bg-slate-700 shrink-0"></div>
-  <button type="button" onclick="speakQuickTranslatedSource()" class="px-2.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 active:scale-95 text-xs font-extrabold flex items-center gap-1 shrink-0 transition" title="Nghe phát âm">
+  <button type="button" onpointerdown="event.preventDefault()" onclick="speakQuickTranslatedSource()" class="px-2.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 active:scale-95 text-xs font-extrabold flex items-center gap-1 shrink-0 transition" title="Nghe phát âm">
     <i class="fa-solid fa-volume-high"></i> Đọc
   </button>
-  <button type="button" onclick="quickTranslateSelectedText()" class="px-2.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-xs font-extrabold flex items-center gap-1 shrink-0 transition">
+  <button type="button" onpointerdown="event.preventDefault()" onclick="quickTranslateSelectedText()" class="px-2.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-xs font-extrabold flex items-center gap-1 shrink-0 transition">
     <i class="fa-solid fa-language"></i> Dịch
   </button>
-  <button type="button" onclick="quickAddSelectedToFlashcard()" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-xs font-extrabold flex items-center gap-1 shrink-0 transition">
+  <button type="button" onpointerdown="event.preventDefault()" onclick="quickAddSelectedToFlashcard()" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-xs font-extrabold flex items-center gap-1 shrink-0 transition">
     <i class="fa-solid fa-plus"></i> Flashcard
   </button>
-  <button type="button" onclick="hideMobileSelectionBar()" class="w-7 h-7 rounded-lg bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center shrink-0">
+  <button type="button" onpointerdown="event.preventDefault()" onclick="hideMobileSelectionBar()" class="w-7 h-7 rounded-lg bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center shrink-0">
     <i class="fa-solid fa-xmark text-xs"></i>
   </button>
 </div>
 
-<div id="azuQuickTranslatePopup" class="hidden fixed bottom-36 left-1/2 -translate-x-1/2 z-[96] w-[92vw] max-w-md bg-slate-900 border border-indigo-400/60 rounded-2xl p-4 shadow-2xl text-white space-y-2">
+<div id="azuQuickTranslatePopup" class="hidden fixed bottom-24 left-1/2 -translate-x-1/2 z-[2147483647] w-[92vw] max-w-md bg-slate-900 border border-indigo-400/60 rounded-2xl p-4 shadow-2xl text-white space-y-2">
   <div class="flex items-center justify-between">
     <span class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-400">Dịch Nhanh AZU</span>
     <div class="flex items-center gap-3">
@@ -8483,7 +8483,6 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
 <script>
   (function initUnifiedSelectionAndTranslate() {
     let lastSelectedText = '';
-    let selectionDebounce = null;
 
     // Hàm dịch đa kênh (Chạy mượt trên cả iOS/Android 4G không bị chặn CORS)
     window.azuSmartTranslateToVi = async function(text) {
@@ -8492,7 +8491,7 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
       const isChinese = /[\u4e00-\u9fa5]/.test(clean);
       const sl = isChinese ? 'zh-CN' : 'en';
 
-      // Kênh 1: MyMemory API (Hỗ trợ CORS chuẩn 100% trên mọi trình duyệt mobile)
+      // Kênh 1: MyMemory API
       try {
         const res1 = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(clean)}&langpair=${sl}|vi`);
         if (res1.ok) {
@@ -8525,21 +8524,6 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
       throw new Error('Không thể kết nối máy chủ dịch.');
     };
 
-    // Ẩn thanh bôi đen cũ của web gốc (thanh chỉ có nút "Đọc") để tránh hiện 2 thanh đè nhau
-    function hideLegacySelectionPopups() {
-      document.querySelectorAll('div, button').forEach(el => {
-        if (el.id === 'azuMobileSelectionBar' || el.closest('#azuMobileSelectionBar')) return;
-        const txt = (el.textContent || '').trim();
-        const style = window.getComputedStyle(el);
-        if ((txt === 'Đọc' || txt === '🔊 Đọc') && (style.position === 'fixed' || style.position === 'absolute')) {
-          const parentBar = el.closest('div');
-          if (parentBar && parentBar.id !== 'azuMobileSelectionBar' && parentBar.textContent.trim().length < 25) {
-            parentBar.style.display = 'none';
-          }
-        }
-      });
-    }
-
     function getCleanSelection() {
       const sel = window.getSelection ? window.getSelection() : null;
       if (!sel || sel.isCollapsed) return '';
@@ -8549,84 +8533,133 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
     }
 
     function updateSelectionBarPosition() {
-  const bar = document.getElementById('azuMobileSelectionBar');
-  if (!bar) return;
+      const bar = document.getElementById('azuMobileSelectionBar');
+      if (!bar) return;
 
-  const sel = window.getSelection();
-  const rawText = sel ? sel.toString().replace(/\s+/g, ' ').trim() : '';
-
-  if (!rawText || sel.rangeCount === 0) {
-    // Không ẩn ngay lập tức trên mobile nếu người dùng đang chạm vào chính thanh bar
-    return;
-  }
-
-  lastSelectedText = rawText;
-  const labelEl = document.getElementById('azuSelPreviewText') || bar.querySelector('span');
-  if (labelEl) {
-    labelEl.textContent = rawText.length > 18 ? rawText.slice(0, 18) + '…' : rawText;
-  }
-
-  // Ép z-index cao nhất để không bao giờ bị Modal PDF che khuất
-  bar.style.zIndex = '99999';
-  bar.style.position = 'fixed';
-  bar.classList.remove('hidden');
-
-  try {
-    const range = sel.getRangeAt(0);
-    const rect = range.getBoundingClientRect();
-
-    if (rect && (rect.width > 0 || rect.height > 0)) {
-      const barWidth = bar.offsetWidth || 260;
-      const barHeight = bar.offsetHeight || 44;
-      const leftPos = Math.min(window.innerWidth - barWidth - 12, Math.max(12, rect.left + (rect.width / 2) - (barWidth / 2)));
-
-      // Nếu vùng bôi đen nằm sát mép trên (bị menu Copy của điện thoại che), đẩy thanh Dịch xuống DƯỚI vùng bôi đen
-      let topPos = rect.top - barHeight - 12;
-      if (topPos < 60) {
-        topPos = Math.min(window.innerHeight - barHeight - 24, rect.bottom + 14);
+      if (bar.parentElement !== document.body) {
+        document.body.appendChild(bar);
       }
 
-      bar.style.left = `${leftPos}px`;
-      bar.style.top = `${topPos}px`;
+      const rawText = getCleanSelection();
+      if (!rawText) return;
+
+      lastSelectedText = rawText;
+      const labelEl = document.getElementById('azuSelectedPreviewText');
+      if (labelEl) {
+        labelEl.textContent = rawText.length > 20 ? rawText.slice(0, 20) + '…' : rawText;
+      }
+
+      bar.style.position = 'fixed';
+      bar.style.zIndex = '2147483647';
+      bar.classList.remove('hidden');
+
+      const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+      if (isTouchDevice) {
+        bar.style.left = '50%';
+        bar.style.transform = 'translateX(-50%)';
+        bar.style.top = 'auto';
+        bar.style.bottom = '24px';
+        return;
+      }
+
+      bar.style.transform = 'none';
       bar.style.bottom = 'auto';
-    } else {
-      // Dự phòng nếu mobile không trả về rect hợp lệ: ghim cố định ở cạnh dưới màn hình
-      bar.style.left = '50%';
-      bar.style.transform = 'translateX(-50%)';
-      bar.style.top = 'auto';
-      bar.style.bottom = '84px';
+      try {
+        const sel = window.getSelection();
+        const rect = sel.getRangeAt(0).getBoundingClientRect();
+        const barWidth = bar.offsetWidth || 290;
+        const barHeight = bar.offsetHeight || 44;
+        bar.style.left = `${Math.min(window.innerWidth - barWidth - 12, Math.max(12, rect.left + rect.width / 2 - barWidth / 2))}px`;
+        bar.style.top = `${Math.max(12, rect.top - barHeight - 10)}px`;
+      } catch (e) {}
     }
-  } catch (e) {
-    bar.style.left = '50%';
-    bar.style.transform = 'translateX(-50%)';
-    bar.style.top = 'auto';
-    bar.style.bottom = '84px';
-  }
-}
 
-window.hideMobileSelectionBar = function() {
-  document.getElementById('azuMobileSelectionBar')?.classList.add('hidden');
-};
+    window.hideMobileSelectionBar = function() {
+      document.getElementById('azuMobileSelectionBar')?.classList.add('hidden');
+    };
 
-document.addEventListener('selectionchange', () => {
-  clearTimeout(selectionDebounce);
-  selectionDebounce = setTimeout(() => {
-    const text = window.getSelection()?.toString().trim();
-    if (text) {
-      updateSelectionBarPosition();
-    } else {
+    window.speakQuickTranslatedSource = function() {
+      const text = getCleanSelection() || lastSelectedText || document.getElementById('azuQtSource')?.textContent;
+      if (!text) return;
+      if (typeof playSmartTTS === 'function') {
+        playSmartTTS(text);
+        return;
+      }
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = /[\u4e00-\u9fa5]/.test(text) ? 'zh-CN' : 'en-US';
+        window.speechSynthesis.speak(u);
+      }
+    };
+
+    window.quickTranslateSelectedText = async function() {
+      const text = getCleanSelection() || lastSelectedText;
+      if (!text) return;
+      const popup = document.getElementById('azuQuickTranslatePopup');
+      const srcEl = document.getElementById('azuQtSource');
+      const resEl = document.getElementById('azuQtResult');
+      if (!popup || !srcEl || !resEl) return;
+
+      if (popup.parentElement !== document.body) {
+        document.body.appendChild(popup);
+      }
+      srcEl.textContent = text;
+      resEl.textContent = 'Đang dịch...';
+      popup.classList.remove('hidden');
+
+      try {
+        const translated = await window.azuSmartTranslateToVi(text);
+        resEl.textContent = translated || 'Không có kết quả dịch.';
+      } catch (err) {
+        resEl.textContent = 'Lỗi kết nối dịch. Vui lòng thử lại!';
+      }
+    };
+
+    window.quickAddSelectedToFlashcard = async function() {
+      const text = getCleanSelection() || lastSelectedText;
+      if (!text) return;
+      if (typeof showToast === 'function') showToast('Đang dịch và lưu vào Flashcard...');
+      let meaning = '';
+      try {
+        meaning = await window.azuSmartTranslateToVi(text);
+      } catch (e) {}
+
+      if (typeof openAddCardModal === 'function') {
+        openAddCardModal();
+        setTimeout(() => {
+          const frontInp = document.getElementById('newCardFront') || document.getElementById('cardFrontInput');
+          const backInp = document.getElementById('newCardBack') || document.getElementById('cardBackInput');
+          if (frontInp) frontInp.value = text;
+          if (backInp && meaning) backInp.value = meaning;
+        }, 120);
+      } else {
+        const cards = JSON.parse(localStorage.getItem('azu_public_custom_cards') || '[]');
+        cards.unshift({
+          id: Date.now(),
+          front: text,
+          back: meaning || '(Chưa có nghĩa)',
+          lang: /[\u4e00-\u9fa5]/.test(text) ? 'zh' : 'en'
+        });
+        localStorage.setItem('azu_public_custom_cards', JSON.stringify(cards));
+        if (typeof showToast === 'function') showToast(`Đã lưu "${text}" vào Flashcard!`);
+      }
       hideMobileSelectionBar();
-    }
-  }, 300);
-});
+    };
 
-document.addEventListener('touchend', () => {
-  setTimeout(updateSelectionBarPosition, 250);
-}, { passive: true });
-
-document.addEventListener('mouseup', () => {
-  setTimeout(updateSelectionBarPosition, 100);
-});
+    // Bắt liên tục khi kéo con trỏ chọn chữ trên cả iPad/iPhone và PC
+    setInterval(() => {
+      const text = getCleanSelection();
+      const bar = document.getElementById('azuMobileSelectionBar');
+      if (text && text.length > 0) {
+        if (bar && bar.classList.contains('hidden')) {
+          updateSelectionBarPosition();
+        } else if (text !== lastSelectedText) {
+          updateSelectionBarPosition();
+        }
+      }
+    }, 300);
+  })();
 </script>
   <!-- ========================================================= -->
 <!-- TỐI ƯU GIAO DIỆN & TRẢI NGHIỆM MOBILE TOÀN DIỆN           -->
