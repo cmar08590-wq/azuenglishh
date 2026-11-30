@@ -119,6 +119,25 @@
   animation: azuFloat 3s ease-in-out infinite;
 }
     
+    /* Bật chọn văn bản trên Mobile cho lớp chữ PDF và OCR */
+.textLayer, .textLayer span, #pdfOcrTextOverlay, #pdfOcrTextOverlay * {
+  -webkit-user-select: text !important;
+  user-select: text !important;
+  -webkit-touch-callout: default !important;
+  pointer-events: auto !important;
+}
+
+/* Chống giật/cuộn nhầm khi kéo ngón tay bôi đen trên mobile */
+.textLayer {
+  touch-action: pan-x pan-y;
+}
+
+    #previewBody, #previewBody * {
+  -webkit-user-select: text !important;
+  user-select: text !important;
+  -webkit-touch-callout: default !important;
+}
+    
   </style>
   <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -4493,28 +4512,6 @@ if (typeof switchDocNotePage === 'function') switchDocNotePage(currentPdfPage);
       previewBody.appendChild(wrapper);
     }
 
-    // Chỉ lắng nghe bôi đen bên trong khung tài liệu (#previewBody) để không gây lag toàn trang
-    const previewBodyEl = document.getElementById('previewBody');
-    if (previewBodyEl) {
-      previewBodyEl.addEventListener('mouseup', (e) => {
-        setTimeout(() => {
-          const popup = document.getElementById('selectionPopup');
-          const sel = window.getSelection();
-          const text = sel ? sel.toString().replace(/\s+/g, ' ').trim() : '';
-
-          if (text && text.length >= 1 && text.length <= 200) {
-            selectedHighlightText = text;
-            popup.style.left = `${Math.min(window.innerWidth - 230, Math.max(10, e.clientX - 90))}px`;
-            popup.style.top = `${Math.max(10, e.clientY - 48)}px`;
-            popup.classList.remove('hidden');
-          } else {
-            popup.classList.add('hidden');
-          }
-        }, 10);
-      });
-    }
-    
-
     function changePdfPage(delta) { renderPdfPage(currentPdfPage + delta); }
     function goToPdfPage(val) { renderPdfPage(parseInt(val) || 1); }
     function changePdfZoom(delta) {
@@ -8552,114 +8549,84 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
     }
 
     function updateSelectionBarPosition() {
-      const text = getCleanSelection();
-      const bar = document.getElementById('azuMobileSelectionBar');
-      if (!bar) return;
+  const bar = document.getElementById('azuMobileSelectionBar');
+  if (!bar) return;
 
-      if (!text || text.length > 350) {
-        bar.classList.add('hidden');
-        return;
+  const sel = window.getSelection();
+  const rawText = sel ? sel.toString().replace(/\s+/g, ' ').trim() : '';
+
+  if (!rawText || sel.rangeCount === 0) {
+    // Không ẩn ngay lập tức trên mobile nếu người dùng đang chạm vào chính thanh bar
+    return;
+  }
+
+  lastSelectedText = rawText;
+  const labelEl = document.getElementById('azuSelPreviewText') || bar.querySelector('span');
+  if (labelEl) {
+    labelEl.textContent = rawText.length > 18 ? rawText.slice(0, 18) + '…' : rawText;
+  }
+
+  // Ép z-index cao nhất để không bao giờ bị Modal PDF che khuất
+  bar.style.zIndex = '99999';
+  bar.style.position = 'fixed';
+  bar.classList.remove('hidden');
+
+  try {
+    const range = sel.getRangeAt(0);
+    const rect = range.getBoundingClientRect();
+
+    if (rect && (rect.width > 0 || rect.height > 0)) {
+      const barWidth = bar.offsetWidth || 260;
+      const barHeight = bar.offsetHeight || 44;
+      const leftPos = Math.min(window.innerWidth - barWidth - 12, Math.max(12, rect.left + (rect.width / 2) - (barWidth / 2)));
+
+      // Nếu vùng bôi đen nằm sát mép trên (bị menu Copy của điện thoại che), đẩy thanh Dịch xuống DƯỚI vùng bôi đen
+      let topPos = rect.top - barHeight - 12;
+      if (topPos < 60) {
+        topPos = Math.min(window.innerHeight - barHeight - 24, rect.bottom + 14);
       }
 
-      hideLegacySelectionPopups();
-      lastSelectedText = text;
-      const preview = document.getElementById('azuSelectedPreviewText');
-      if (preview) preview.textContent = text;
-      bar.classList.remove('hidden');
-
-      const isMobile = window.innerWidth < 768 || ('ontouchstart' in window);
-      if (isMobile) {
-        bar.style.top = '';
-        bar.style.left = '50%';
-        bar.style.bottom = '84px';
-        bar.style.transform = 'translateX(-50%)';
-      } else {
-        try {
-          const rect = window.getSelection().getRangeAt(0).getBoundingClientRect();
-          bar.style.bottom = '';
-          bar.style.transform = 'none';
-          bar.style.top = `${Math.max(64, rect.top - 52)}px`;
-          bar.style.left = `${Math.min(window.innerWidth - 310, Math.max(16, rect.left))}px`;
-        } catch (e) {}
-      }
+      bar.style.left = `${leftPos}px`;
+      bar.style.top = `${topPos}px`;
+      bar.style.bottom = 'auto';
+    } else {
+      // Dự phòng nếu mobile không trả về rect hợp lệ: ghim cố định ở cạnh dưới màn hình
+      bar.style.left = '50%';
+      bar.style.transform = 'translateX(-50%)';
+      bar.style.top = 'auto';
+      bar.style.bottom = '84px';
     }
+  } catch (e) {
+    bar.style.left = '50%';
+    bar.style.transform = 'translateX(-50%)';
+    bar.style.top = 'auto';
+    bar.style.bottom = '84px';
+  }
+}
 
-    window.hideMobileSelectionBar = function() {
-      document.getElementById('azuMobileSelectionBar')?.classList.add('hidden');
-    };
+window.hideMobileSelectionBar = function() {
+  document.getElementById('azuMobileSelectionBar')?.classList.add('hidden');
+};
 
-    document.addEventListener('selectionchange', () => {
-      clearTimeout(selectionDebounce);
-      selectionDebounce = setTimeout(updateSelectionBarPosition, 260);
-    });
-    document.addEventListener('touchend', () => setTimeout(updateSelectionBarPosition, 300), { passive: true });
-    document.addEventListener('mouseup', () => setTimeout(updateSelectionBarPosition, 100));
-
-    window.speakQuickTranslatedSource = function() {
-      const text = lastSelectedText || getCleanSelection() || document.getElementById('azuQtSource')?.textContent;
-      if (!text || !('speechSynthesis' in window)) return;
-      window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = /[\u4e00-\u9fa5]/.test(text) ? 'zh-CN' : 'en-US';
-      window.speechSynthesis.speak(u);
-    };
-
-    window.quickTranslateSelectedText = async function() {
-      const text = lastSelectedText || getCleanSelection();
-      if (!text) return;
-
-      const popup = document.getElementById('azuQuickTranslatePopup');
-      const srcEl = document.getElementById('azuQtSource');
-      const resEl = document.getElementById('azuQtResult');
-      if (popup && srcEl && resEl) {
-        srcEl.textContent = text;
-        resEl.textContent = 'Đang dịch...';
-        popup.classList.remove('hidden');
-      }
-
-      try {
-        const translated = await window.azuSmartTranslateToVi(text);
-        if (resEl) resEl.textContent = translated;
-      } catch (e) {
-        if (resEl) resEl.textContent = 'Mạng yếu hoặc bị chặn, vui lòng bấm Dịch lại!';
-      }
-    };
-
-    window.quickAddSelectedToFlashcard = async function() {
-      const word = lastSelectedText || getCleanSelection();
-      if (!word) return;
-
+document.addEventListener('selectionchange', () => {
+  clearTimeout(selectionDebounce);
+  selectionDebounce = setTimeout(() => {
+    const text = window.getSelection()?.toString().trim();
+    if (text) {
+      updateSelectionBarPosition();
+    } else {
       hideMobileSelectionBar();
-      if (typeof showToast === 'function') showToast(`Đang dịch & lưu "${word}"...`);
+    }
+  }, 300);
+});
 
-      let meaning = '';
-      try {
-        meaning = await window.azuSmartTranslateToVi(word);
-      } catch (e) {}
+document.addEventListener('touchend', () => {
+  setTimeout(updateSelectionBarPosition, 250);
+}, { passive: true });
 
-      if (typeof flashcardDecks !== 'undefined' && Array.isArray(flashcardDecks)) {
-        const targetLang = /[\u4e00-\u9fa5]/.test(word) ? 'zh' : 'en';
-        let deck = flashcardDecks.find(d => d.lang === targetLang) || flashcardDecks[0];
-        if (!deck) {
-          deck = { id: 'deck_' + Date.now(), title: 'Từ vựng bôi đen', lang: targetLang, cards: [] };
-          flashcardDecks.push(deck);
-        }
-
-        deck.cards.unshift({
-          id: 'card_' + Date.now(),
-          front: word,
-          back: meaning || '(Bấm để thêm nghĩa)',
-          example: '',
-          mastered: false
-        });
-
-        if (typeof saveFlashcards === 'function') saveFlashcards();
-        if (typeof renderFlashcardDecks === 'function') renderFlashcardDecks();
-        if (typeof addXp === 'function') addXp(5);
-        if (typeof showToast === 'function') showToast(`Đã lưu "${word}" → "${meaning}" (+5 XP)!`);
-      }
-    };
-  })();
+document.addEventListener('mouseup', () => {
+  setTimeout(updateSelectionBarPosition, 100);
+});
 </script>
   <!-- ========================================================= -->
 <!-- TỐI ƯU GIAO DIỆN & TRẢI NGHIỆM MOBILE TOÀN DIỆN           -->
