@@ -7138,7 +7138,7 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
     };
 
     // =========================================================
-    // 2. CODE PHẦN 2: ĐẤU TRƯỜNG & BẢNG XẾP HẠNG GIẢI ĐẤU
+    // 2. ĐẤU TRƯỜNG & BXH GIẢI ĐẤU (TỰ ĐỘNG RESET 00:00 THỨ 2)
     // =========================================================
     const ARENA_BOTS = [
       { id: 'bot_1', name: 'Minh Anh (IELTS 8.0)', mascot: '🎓', frame: 'frame_gold', title: 'Học Bá Oxford', baseXp: 680 },
@@ -7148,6 +7148,61 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
       { id: 'bot_5', name: 'Thanh Trúc', mascot: '🦊', frame: 'frame_none', title: 'Học viên AZU', baseXp: 180 },
       { id: 'bot_6', name: 'Gia Huy', mascot: '🐰', frame: 'frame_none', title: 'Học viên AZU', baseXp: 95 }
     ];
+
+    // Lấy mốc 00:00 Thứ Hai của tuần hiện tại
+    function getCurrentWeekStartMs() {
+      const now = new Date();
+      const day = now.getDay(); // 0 = Chủ Nhật, 1 = Thứ 2...
+      const diffToMonday = day === 0 ? -6 : 1 - day;
+      const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diffToMonday, 0, 0, 0, 0);
+      return monday.getTime();
+    }
+
+    function getArenaWeeklyState() {
+      const weekStart = getCurrentWeekStartMs();
+      let state = JSON.parse(localStorage.getItem('azu_arena_week_v1') || 'null');
+
+      // Khởi tạo lần đầu
+      if (!state) {
+        state = { weekStart, startXp: userData.xp || 0, lastTotalXp: userData.xp || 0 };
+        localStorage.setItem('azu_arena_week_v1', JSON.stringify(state));
+        return state;
+      }
+
+      // Đã sang Thứ Hai tuần mới -> Tổng kết tuần cũ & Reset điểm tuần về 0 XP
+      if (state.weekStart !== weekStart) {
+        const prevWeeklyXp = Math.max(0, (state.lastTotalXp || 0) - (state.startXp || 0));
+        const allPrev = [...ARENA_BOTS.map(b => b.baseXp), prevWeeklyXp].sort((a, b) => b - a);
+        const prevRank = allPrev.indexOf(prevWeeklyXp) + 1;
+
+        if (prevWeeklyXp > 0 && prevRank <= 3 && typeof rewardAzuCoins === 'function') {
+          setTimeout(() => {
+            rewardAzuCoins(300, `Top ${prevRank} Đấu Trường tuần trước!`);
+          }, 1200);
+        }
+
+        state = { weekStart, startXp: userData.xp || 0, lastTotalXp: userData.xp || 0 };
+        localStorage.setItem('azu_arena_week_v1', JSON.stringify(state));
+      } else {
+        state.lastTotalXp = userData.xp || 0;
+        localStorage.setItem('azu_arena_week_v1', JSON.stringify(state));
+      }
+
+      return state;
+    }
+
+    function getWeeklyXp() {
+      const state = getArenaWeeklyState();
+      return Math.max(0, (userData.xp || 0) - state.startXp);
+    }
+
+    function getArenaTimeLeftText() {
+      const nextMonday = getCurrentWeekStartMs() + 7 * 24 * 60 * 60 * 1000;
+      const diff = Math.max(0, nextMonday - Date.now());
+      const days = Math.floor(diff / (24 * 60 * 60 * 1000));
+      const hours = Math.floor((diff % (24 * 60 * 60 * 1000)) / (60 * 60 * 1000));
+      return `Reset sau ${days} ngày ${hours} giờ (00:00 Thứ Hai)`;
+    }
 
     function openLeaderboardArena() {
       document.getElementById('leaderboardModal').classList.remove('hidden');
@@ -7162,9 +7217,15 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
       const listEl = document.getElementById('leaderboardList');
       if (!listEl) return;
 
+      const weeklyXp = getWeeklyXp();
       const activeMascot = (typeof AZU_SHOP_CATALOG !== 'undefined' && AZU_SHOP_CATALOG.find(i => i.id === azuProfile.active_mascot)?.icon) || '🦉';
       const myName = (typeof currentUserSession !== 'undefined' && currentUserSession) ? currentUserSession.user.email.split('@')[0] : (userData.avatarName || 'Bạn');
-      const myXp = userData.xp || 0;
+
+      // Cập nhật dòng đếm ngược thời gian reset trên banner
+      const bannerSub = document.querySelector('#leaderboardModal p.text-\\[11px\\]');
+      if (bannerSub) {
+        bannerSub.textContent = `⏳ ${getArenaTimeLeftText()} • Top 3 nhận +300 AZU Coins!`;
+      }
 
       let players = ARENA_BOTS.map(b => ({
         isMe: false,
@@ -7181,7 +7242,7 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
         mascot: activeMascot,
         frame: azuProfile.active_frame || 'frame_none',
         title: azuProfile.active_title || 'Học viên AZU',
-        xp: myXp
+        xp: weeklyXp
       });
 
       players.sort((a, b) => b.xp - a.xp);
@@ -7207,26 +7268,12 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
             </div>
             <div class="text-right shrink-0">
               <span class="px-3 py-1 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-300 font-extrabold text-xs">
-                ${p.xp} XP
+                ${p.xp} XP tuần
               </span>
             </div>
           </div>
         `;
       }).join('');
-    }
-
-    function startSpeedChallenge() {
-      closeLeaderboardArena();
-      const deck = flashcardDecks.find(d => d.lang === currentLanguage && d.cards.length >= 4)
-        || flashcardDecks.find(d => d.cards.length >= 4);
-      if (deck) {
-        activeDeckId = deck.id;
-        startQuiz();
-        showToast('Thử thách Đấu Trường: Hoàn thành Quiz để leo Top BXH!');
-      } else {
-        openFlashcardModal();
-        showToast('Hãy thêm ít nhất 4 thẻ từ vựng để tham gia Đấu Tốc Độ!', 'warning');
-      }
     }
 
     // =========================================================
@@ -7404,6 +7451,74 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
 
     ensureTodayQuestReset();
     updateQuestRedDot();
+    // =========================================================
+    // VÁ LỖI HIỂN THỊ & ĐỒNG BỘ SỐ DƯ AZU COINS TỨC THÌ
+    // =========================================================
+    function syncAllCoinDisplays() {
+      const currentCoins = Number(azuProfile.coins ?? 0);
+
+      // 1. Cập nhật tất cả các ID có thể dùng trên Header & Modal
+      ['headerAzuCoins', 'azuCoinsDisplay', 'shopModalCoins', 'userCoinsDisplay'].forEach(id => {
+        document.querySelectorAll(`#${id}`).forEach(el => {
+          el.textContent = currentCoins.toLocaleString('vi-VN');
+        });
+      });
+
+      // 2. Cập nhật nút Cửa Hàng trên Header nếu số 500 nằm trực tiếp trong span cạnh icon coin
+      const shopBtn = document.querySelector('button[onclick*="openAzuShop"]');
+      if (shopBtn) {
+        const coinSpan = shopBtn.querySelector('span:last-child');
+        if (coinSpan && /^\d[\d.,]*$/.test(coinSpan.textContent.trim())) {
+          coinSpan.textContent = currentCoins.toLocaleString('vi-VN');
+        }
+      }
+
+      // 3. Lưu ngay vào localStorage để không bao giờ bị mất khi F5
+      localStorage.setItem('azu_gamification_profile_v1', JSON.stringify(azuProfile));
+    }
+
+    // Ghi đè updateAzuHeaderUI để luôn gọi syncAllCoinDisplays
+    const _origUpdateAzuHeaderUI = window.updateAzuHeaderUI;
+    window.updateAzuHeaderUI = function() {
+      if (typeof _origUpdateAzuHeaderUI === 'function') {
+        try { _origUpdateAzuHeaderUI(); } catch (e) {}
+      }
+      syncAllCoinDisplays();
+    };
+
+    // Ghi đè buyOrEquipItem để cập nhật UI ngay lập tức khi mua/trang bị
+    const _origBuyOrEquipItem = window.buyOrEquipItem;
+    window.buyOrEquipItem = async function(itemId) {
+      if (typeof _origBuyOrEquipItem === 'function') {
+        await _origBuyOrEquipItem(itemId);
+      }
+      syncAllCoinDisplays();
+      if (typeof renderAzuShopItems === 'function') renderAzuShopItems();
+    };
+
+    // Ghi đè rewardAzuCoins để cập nhật UI ngay lập tức khi nhận thưởng
+    const _origRewardAzuCoins = window.rewardAzuCoins;
+    window.rewardAzuCoins = async function(amount, reason) {
+      if (typeof _origRewardAzuCoins === 'function') {
+        await _origRewardAzuCoins(amount, reason);
+      } else {
+        azuProfile.coins = Number(azuProfile.coins || 0) + Number(amount || 0);
+        if (typeof showToast === 'function') showToast(`+${amount} AZU Coins (${reason})!`);
+      }
+      syncAllCoinDisplays();
+    };
+
+    // Khôi phục đúng số coin thực tế từ localStorage ngay khi tải trang
+    (function restoreActualCoinsOnLoad() {
+      try {
+        const saved = JSON.parse(localStorage.getItem('azu_gamification_profile_v1') || 'null');
+        if (saved && typeof saved.coins === 'number') {
+          azuProfile.coins = saved.coins;
+        }
+      } catch (e) {}
+      syncAllCoinDisplays();
+    })();
+    
   </script>
         
 </body>
