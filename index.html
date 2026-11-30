@@ -89,6 +89,36 @@
     .hide-scrollbar:hover::-webkit-scrollbar-thumb {
       background-color: rgba(148, 163, 184, 0.6);
     }
+
+    /* === HỆ THỐNG KHUNG AVATAR & NHÂN VẬT AZU === */
+.azu-frame-wrapper {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+}
+.frame_none { border: 2px solid #475569; }
+.frame_fire {
+  border: 3px solid #f97316;
+  box-shadow: 0 0 12px rgba(249, 115, 22, 0.75);
+}
+.frame_gold {
+  border: 3px solid #eab308;
+  box-shadow: 0 0 14px rgba(234, 179, 8, 0.8);
+}
+.frame_neon {
+  border: 3px solid #a855f7;
+  box-shadow: 0 0 15px rgba(168, 85, 247, 0.85), inset 0 0 8px rgba(56, 189, 248, 0.6);
+}
+@keyframes azuFloat {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-4px); }
+}
+.azu-mascot-float {
+  animation: azuFloat 3s ease-in-out infinite;
+}
+    
   </style>
   <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -173,11 +203,15 @@
         <span id="streakCountText">0 Ngày</span>
       </button>
 
-      <!-- Cửa Hàng -->
-      <button onclick="openShopModal()" class="bg-rose-400/20 dark:bg-rose-500/10 text-rose-100 dark:text-rose-400 border border-rose-300/30 dark:border-rose-500/25 hover:bg-rose-400/30 px-2.5 py-1.5 h-8 md:h-9 rounded-xl text-xs font-bold transition-all active:scale-95 flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0" title="Cửa Hàng">
-        <i class="fa-solid fa-bag-shopping text-rose-200 dark:text-rose-500 text-xs"></i> 
-        <span class="hidden lg:inline">Cửa Hàng</span>
-      </button>
+    
+      <!-- Thay thế nút Cửa Hàng cũ trên Header bằng đoạn này -->
+<button onclick="openAzuShop()" class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-pink-500/15 hover:bg-pink-500/25 border border-pink-500/40 text-pink-400 text-xs font-bold transition cursor-pointer">
+  <span id="headerMascotIcon" class="text-base azu-mascot-float">🦉</span>
+  <span>Cửa Hàng</span>
+  <span class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 flex items-center gap-1">
+    <i class="fa-solid fa-coins text-[10px]"></i> <span id="headerCoinsCount">500</span>
+  </span>
+</button>
       
       <!-- Tài khoản -->
       <button onclick="openAuthModal()" id="authBtn" class="bg-white/15 hover:bg-white/25 dark:bg-slate-800/90 text-white dark:text-slate-200 border border-white/20 dark:border-slate-700 hover:border-indigo-400 px-2.5 py-1.5 h-8 md:h-9 rounded-xl text-xs font-bold transition-all active:scale-95 flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0">
@@ -2048,6 +2082,207 @@ async function sendAiFloatingMessage(e) {
     const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
     // ==========================================
+// HỆ THỐNG CỬA HÀNG, NHÂN VẬT & COINS (GIAI ĐOẠN 1)
+// ==========================================
+const AZU_SHOP_CATALOG = [
+  // 1. Nhân vật (Mascots)
+  { id: 'mascot_default', type: 'mascot', category: 'mascots', icon: '🦉', name: 'Cú Trí Tuệ AZU', desc: 'Linh vật đồng hành cơ bản.', price: 0 },
+  { id: 'mascot_detective', type: 'mascot', category: 'mascots', icon: '🕵️‍♂️', name: 'Thám Tử London', desc: 'Chuyên gia săn từ vựng C1.', price: 300 },
+  { id: 'mascot_panda', type: 'mascot', category: 'mascots', icon: '🐼', name: 'Gấu Trúc HSK', desc: 'Bậc thầy Hán tự & Pinyin.', price: 350 },
+  { id: 'mascot_scholar', type: 'mascot', category: 'mascots', icon: '🎓', name: 'Học Bá Oxford', desc: 'Biểu tượng tốt nghiệp xuất sắc.', price: 600 },
+  { id: 'mascot_dragon', type: 'mascot', category: 'mascots', icon: '🐉', name: 'Thần Long Phương Đông', desc: 'Linh vật truyền thuyết tiếng Trung.', price: 1000 },
+
+  // 2. Khung viền & Danh hiệu
+  { id: 'frame_none', type: 'frame', category: 'frames', icon: '⭕', name: 'Khung Cơ Bản', desc: 'Viền tiêu chuẩn.', price: 0 },
+  { id: 'frame_fire', type: 'frame', category: 'frames', icon: '🔥', name: 'Khung Hào Quang Lửa', desc: 'Tỏa sáng rực rỡ trên BXH.', price: 250 },
+  { id: 'frame_gold', type: 'frame', category: 'frames', icon: '👑', name: 'Khung Hoàng Kim', desc: 'Dành cho người dẫn đầu.', price: 500 },
+  { id: 'frame_neon', type: 'frame', category: 'frames', icon: '🔮', name: 'Khung Tím Huyền Bí', desc: 'Hiệu ứng Neon tương lai.', price: 800 },
+  { id: 'title_vocab', type: 'title', category: 'frames', icon: '🏷️', name: 'Danh hiệu: Chiến Thần Từ Vựng', desc: 'Gắn dưới tên của bạn.', price: 400 },
+  { id: 'title_hsk', type: 'title', category: 'frames', icon: '🏮', name: 'Danh hiệu: Học Bá HSK', desc: 'Khẳng định đẳng cấp tiếng Trung.', price: 450 },
+
+  // 3. Vật phẩm hỗ trợ (Power-ups)
+  { id: 'power_freeze', type: 'powerup', category: 'powerups', icon: '🧊', name: 'Đóng Băng Streak', desc: 'Bảo vệ chuỗi ngày học nếu nghỉ 1 ngày.', price: 200 },
+  { id: 'power_2xp', type: 'powerup', category: 'powerups', icon: '⚡', name: 'Nhân Đôi XP (15 phút)', desc: 'Tăng tốc cày điểm đua giải đấu.', price: 300 }
+];
+
+let azuProfile = {
+  user_id: localStorage.getItem('azu_username') || 'cmar08590',
+  coins: 500,
+  streak_freezes: 1,
+  xp_boost_until: null,
+  active_mascot: 'mascot_default',
+  active_frame: 'frame_none',
+  active_title: 'Học viên AZU',
+  inventory: ['mascot_default', 'frame_none']
+};
+let currentShopTab = 'mascots';
+
+// Tải dữ liệu nhân vật & coins từ Supabase khi mở web
+async function initAzuGamification() {
+  try {
+    const uid = azuProfile.user_id;
+    const { data, error } = await supabaseClient
+      .from('azu_user_gamification')
+      .select('*')
+      .eq('user_id', uid)
+      .maybeSingle();
+
+    if (data) {
+      azuProfile = { ...azuProfile, ...data };
+    } else if (!error) {
+      await supabaseClient.from('azu_user_gamification').insert([azuProfile]);
+    }
+  } catch (e) {
+    console.warn('Dùng dữ liệu gamification cục bộ:', e);
+  }
+  updateGamificationUI();
+}
+
+function updateGamificationUI() {
+  const coinsEl = document.getElementById('headerCoinsCount');
+  const modalCoinsEl = document.getElementById('shopModalCoins');
+  const mascotEl = document.getElementById('headerMascotIcon');
+  const previewMascot = document.getElementById('shopPreviewMascot');
+  const previewAvatar = document.getElementById('shopPreviewAvatar');
+  const previewTitle = document.getElementById('shopPreviewTitle');
+
+  if (coinsEl) coinsEl.textContent = azuProfile.coins;
+  if (modalCoinsEl) modalCoinsEl.textContent = azuProfile.coins;
+
+  const activeMascotObj = AZU_SHOP_CATALOG.find(i => i.id === azuProfile.active_mascot) || AZU_SHOP_CATALOG[0];
+  if (mascotEl) mascotEl.textContent = activeMascotObj.icon;
+  if (previewMascot) previewMascot.textContent = activeMascotObj.icon;
+
+  if (previewAvatar) {
+    previewAvatar.className = `azu-frame-wrapper ${azuProfile.active_frame} w-14 h-14 bg-slate-800 text-3xl`;
+  }
+  if (previewTitle) previewTitle.textContent = azuProfile.active_title;
+}
+
+function openAzuShop() {
+  document.getElementById('azuShopModal').classList.remove('hidden');
+  renderAzuShopItems();
+}
+
+function closeAzuShop() {
+  document.getElementById('azuShopModal').classList.add('hidden');
+}
+
+function switchShopTab(tab) {
+  currentShopTab = tab;
+  document.querySelectorAll('.shop-tab-btn').forEach(btn => {
+    btn.classList.remove('border-purple-500', 'text-purple-400', 'bg-slate-800/60');
+    btn.classList.add('border-transparent', 'text-slate-400');
+  });
+  const activeBtn = document.getElementById(`tabShop_${tab}`);
+  if (activeBtn) {
+    activeBtn.classList.add('border-purple-500', 'text-purple-400', 'bg-slate-800/60');
+    activeBtn.classList.remove('border-transparent', 'text-slate-400');
+  }
+  renderAzuShopItems();
+}
+
+function renderAzuShopItems() {
+  const grid = document.getElementById('azuShopGrid');
+  if (!grid) return;
+  const items = AZU_SHOP_CATALOG.filter(i => i.category === currentShopTab);
+
+  grid.innerHTML = items.map(item => {
+    const isOwned = azuProfile.inventory.includes(item.id);
+    const isEquipped =
+      (item.type === 'mascot' && azuProfile.active_mascot === item.id) ||
+      (item.type === 'frame' && azuProfile.active_frame === item.id) ||
+      (item.type === 'title' && azuProfile.active_title === item.name.replace('Danh hiệu: ', ''));
+
+    let btnHtml = '';
+    if (item.type === 'powerup') {
+      const countBadge = item.id === 'power_freeze' ? ` (Đang có: ${azuProfile.streak_freezes})` : '';
+      btnHtml = `<button onclick="buyOrEquipItem('${item.id}')" class="w-full py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition cursor-pointer">
+        Mua • ${item.price} Coins${countBadge}
+      </button>`;
+    } else if (isEquipped) {
+      btnHtml = `<button disabled class="w-full py-2 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-bold text-xs">
+        ✓ Đang trang bị
+      </button>`;
+    } else if (isOwned) {
+      btnHtml = `<button onclick="buyOrEquipItem('${item.id}')" class="w-full py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs transition cursor-pointer">
+        Trang bị ngay
+      </button>`;
+    } else {
+      btnHtml = `<button onclick="buyOrEquipItem('${item.id}')" class="w-full py-2 rounded-xl bg-slate-700 hover:bg-amber-500 hover:text-slate-950 text-amber-300 font-bold text-xs transition cursor-pointer">
+        <i class="fa-solid fa-coins mr-1"></i> ${item.price} Coins
+      </button>`;
+    }
+
+    return `
+      <div class="bg-slate-800/80 border border-slate-700/80 rounded-2xl p-4 flex flex-col justify-between gap-3">
+        <div>
+          <div class="w-12 h-12 rounded-2xl bg-slate-900 border border-slate-700 flex items-center justify-center text-2xl mb-3">
+            ${item.icon}
+          </div>
+          <h4 class="font-bold text-white text-sm">${item.name}</h4>
+          <p class="text-xs text-slate-400 mt-1">${item.desc}</p>
+        </div>
+        ${btnHtml}
+      </div>
+    `;
+  }).join('');
+}
+
+async function buyOrEquipItem(itemId) {
+  const item = AZU_SHOP_CATALOG.find(i => i.id === itemId);
+  if (!item) return;
+
+  const isOwned = azuProfile.inventory.includes(item.id);
+
+  // Nếu chưa sở hữu hoặc là vật phẩm tiêu hao -> trừ Coins
+  if (!isOwned || item.type === 'powerup') {
+    if (azuProfile.coins < item.price) {
+      if (typeof showToast === 'function') showToast('Bạn không đủ AZU Coins!', 'error');
+      return;
+    }
+    azuProfile.coins -= item.price;
+
+    if (item.type === 'powerup') {
+      if (item.id === 'power_freeze') azuProfile.streak_freezes += 1;
+      if (item.id === 'power_2xp') azuProfile.xp_boost_until = new Date(Date.now() + 15 * 60000).toISOString();
+      if (typeof showToast === 'function') showToast(`Đã kích hoạt ${item.name}!`, 'success');
+    } else {
+      azuProfile.inventory.push(item.id);
+      if (typeof showToast === 'function') showToast(`Đã mở khóa ${item.name}!`, 'success');
+    }
+  }
+
+  // Trang bị nếu là mascot / frame / title
+  if (item.type === 'mascot') azuProfile.active_mascot = item.id;
+  if (item.type === 'frame') azuProfile.active_frame = item.id;
+  if (item.type === 'title') azuProfile.active_title = item.name.replace('Danh hiệu: ', '');
+
+  updateGamificationUI();
+  renderAzuShopItems();
+
+  // Lưu đồng bộ lên Supabase
+  await supabaseClient
+    .from('azu_user_gamification')
+    .upsert(azuProfile, { onConflict: 'user_id' });
+}
+
+// Hàm cộng thưởng Coins khi học xong (gọi hàm này ở chỗ cộng XP của bạn)
+async function rewardAzuCoins(amount, reason = '') {
+  azuProfile.coins += amount;
+  updateGamificationUI();
+  if (typeof showToast === 'function' && reason) {
+    showToast(`+${amount} AZU Coins (${reason})`, 'success');
+  }
+  await supabaseClient
+    .from('azu_user_gamification')
+    .upsert(azuProfile, { onConflict: 'user_id' });
+}
+
+// Tự động chạy khi mở trang
+document.addEventListener('DOMContentLoaded', initAzuGamification);
+    
+    // ==========================================
     // CẤU HÌNH STORAGE TÁCH BIỆT EN / ZH TRÊN SUPABASE
     // ==========================================
     function getLangStorageConfig() {
@@ -3516,6 +3751,9 @@ function randomAvatar() {
       userData.gems += Math.floor(amount / 2);
       saveUserDataLocal();
       updateGamificationUI();
+      if (typeof rewardAzuCoins === 'function') {
+        rewardAzuCoins(20, 'Hoàn thành bài học');
+      }
     }
 
     function getRankInfo(xp) {
@@ -6687,6 +6925,54 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
     <span class="absolute top-0 right-0 w-3.5 h-3.5 bg-emerald-400 border-2 border-white dark:border-slate-900 rounded-full"></span>
   </button>
 </div>
-        
+
+  <!-- === MODAL CỬA HÀNG & NHÂN VẬT AZU === -->
+<div id="azuShopModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+  <div class="bg-slate-900 border border-slate-700/80 w-full max-w-3xl rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[88vh]">
+    
+    <!-- Header Modal -->
+    <div class="p-5 bg-gradient-to-r from-indigo-900/60 via-purple-900/50 to-pink-900/50 border-b border-slate-700/80 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div id="shopPreviewAvatar" class="azu-frame-wrapper frame_none w-14 h-14 bg-slate-800 text-3xl">
+          <span id="shopPreviewMascot" class="azu-mascot-float">🦉</span>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h2 class="text-lg font-bold text-white">Cửa Hàng & Tủ Đồ AZU</h2>
+            <span id="shopPreviewTitle" class="px-2 py-0.5 text-[10px] font-bold rounded-md bg-purple-500/20 text-purple-300 border border-purple-500/30">Học viên AZU</span>
+          </div>
+          <p class="text-xs text-slate-300 mt-0.5">Dùng AZU Coins để mở khóa nhân vật, khung viền và vật phẩm hỗ trợ.</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <div class="px-3.5 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-300 font-bold text-sm flex items-center gap-1.5">
+          <i class="fa-solid fa-coins"></i> <span id="shopModalCoins">500</span>
+        </div>
+        <button onclick="closeAzuShop()" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Tabs Danh mục -->
+    <div class="flex border-b border-slate-800 bg-slate-900/90 px-5 pt-2 gap-2">
+      <button onclick="switchShopTab('mascots')" id="tabShop_mascots" class="shop-tab-btn px-4 py-2.5 text-xs font-bold rounded-t-xl border-b-2 border-purple-500 text-purple-400 bg-slate-800/60">
+        🦉 Nhân Vật (Mascots)
+      </button>
+      <button onclick="switchShopTab('frames')" id="tabShop_frames" class="shop-tab-btn px-4 py-2.5 text-xs font-bold rounded-t-xl border-b-2 border-transparent text-slate-400 hover:text-slate-200">
+        ✨ Khung Viền & Danh Hiệu
+      </button>
+      <button onclick="switchShopTab('powerups')" id="tabShop_powerups" class="shop-tab-btn px-4 py-2.5 text-xs font-bold rounded-t-xl border-b-2 border-transparent text-slate-400 hover:text-slate-200">
+        ⚡ Vật Phẩm Hỗ Trợ
+      </button>
+    </div>
+
+    <!-- Danh sách vật phẩm -->
+    <div id="azuShopGrid" class="p-5 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+      <!-- Render bằng JS -->
+    </div>
+  </div>
+</div>
 </body>
 </html>
