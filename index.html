@@ -1952,78 +1952,92 @@
     }
 
     async function sendAiFloatingMessage(e) {
-      e.preventDefault();
-      const input = document.getElementById('aiChatInput');
-      const container = document.getElementById('aiChatMessages');
-      const text = input.value.trim();
-      if (!text) return;
+  e.preventDefault();
+  const input = document.getElementById('aiChatInput');
+  const container = document.getElementById('aiChatMessages');
+  const text = input.value.trim();
+  if (!text) return;
 
-      // Lấy Groq API key đang có sẵn trong dự án của bạn
-      const apiKey = (typeof GROQ_API_KEY !== 'undefined' && GROQ_API_KEY)
-        || localStorage.getItem('groq_api_key')
-        || localStorage.getItem('azu_groq_key');
+  // 1. Hiển thị tin nhắn của người dùng
+  const userDiv = document.createElement('div');
+  userDiv.className = 'flex justify-end';
+  userDiv.innerHTML = `<div class="bg-purple-600 text-white px-3.5 py-2.5 rounded-2xl rounded-tr-sm text-sm max-w-[85%] shadow-sm">${escapeHtml(text)}</div>`;
+  container.appendChild(userDiv);
+  input.value = '';
+  container.scrollTop = container.scrollHeight;
 
-      if (!apiKey) {
-        showToast('Chưa tìm thấy Groq API Key trong cấu hình!', 'error');
-        return;
-      }
+  // 2. Tạo bong bóng chờ phản hồi của Trợ lý AZU
+  const botWrapper = document.createElement('div');
+  botWrapper.className = 'flex items-start gap-2.5';
+  botWrapper.innerHTML = `
+    <div class="w-7 h-7 rounded-full bg-purple-600 text-white flex items-center justify-center shrink-0 text-xs mt-0.5">
+      <i class="fa-solid fa-robot"></i>
+    </div>
+    <div class="ai-reply-content bg-slate-800/90 border border-slate-700 text-slate-100 px-3.5 py-2.5 rounded-2xl rounded-tl-sm text-sm max-w-[85%] leading-relaxed whitespace-pre-wrap">Đang suy nghĩ...</div>
+  `;
+  container.appendChild(botWrapper);
+  const replyBox = botWrapper.querySelector('.ai-reply-content');
+  container.scrollTop = container.scrollHeight;
 
-      input.value = '';
-      aiChatHistory.push({ role: 'user', content: text });
+  try {
+    const prompt = `Bạn là Trợ Lý Học Tập AZU chuyên về tiếng Anh và tiếng Trung. Hãy giải thích ngữ pháp, phân biệt từ vựng hoặc dịch câu sau một cách ngắn gọn, rõ ràng, dễ hiểu bằng tiếng Việt:\n\n"${text}"`;
 
-      // Hiển thị tin nhắn của bạn
-      const userDiv = document.createElement('div');
-      userDiv.className = 'flex justify-end';
-      userDiv.innerHTML = `<div class="bg-indigo-600 text-white p-3 rounded-2xl rounded-tr-none shadow-sm max-w-[82%] leading-relaxed whitespace-pre-wrap"></div>`;
-      userDiv.firstChild.textContent = text;
-      container.appendChild(userDiv);
+    // 3. Gọi Edge Function ai-dictionary đã lưu sẵn GROQ_API_KEY
+    const response = await fetch('https://zgkdrxwyylecszxywiqm.supabase.co/functions/v1/ai-dictionary', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        // Thay bằng biến SUPABASE_ANON_KEY bạn đang dùng trong dự án
+        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`
+      },
+      body: JSON.stringify({ prompt })
+    });
 
-      // Hiển thị trạng thái đang gõ
-      const loadingId = 'ai-loading-' + Date.now();
-      const botDiv = document.createElement('div');
-      botDiv.id = loadingId;
-      botDiv.className = 'flex gap-2.5';
-      botDiv.innerHTML = `
-        <div class="w-7 h-7 rounded-full bg-indigo-600 text-white flex items-center justify-center shrink-0 text-xs mt-0.5">
-          <i class="fa-solid fa-robot"></i>
-        </div>
-        <div class="bg-white dark:bg-slate-800 text-slate-500 dark:text-slate-400 p-3 rounded-2xl rounded-tl-none shadow-sm border border-slate-100 dark:border-slate-700 italic">
-          Đang suy nghĩ...
-        </div>`;
-      container.appendChild(botDiv);
-      container.scrollTop = container.scrollHeight;
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
-      try {
-        const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${apiKey}`
-          },
-          body: JSON.stringify({
-            model: 'llama-3.3-70b-versatile',
-            messages: aiChatHistory.slice(-10),
-            temperature: 0.6,
-            max_tokens: 800
-          })
-        });
-
-        const data = await res.json();
-        const reply = data?.choices?.[0]?.message?.content || 'Xin lỗi, mình chưa nhận được phản hồi từ AI.';
-        aiChatHistory.push({ role: 'assistant', content: reply });
-
-        const bubble = document.getElementById(loadingId)?.querySelector('div:last-child');
-        if (bubble) {
-          bubble.classList.remove('italic', 'text-slate-500', 'dark:text-slate-400');
-          bubble.classList.add('text-slate-700', 'dark:text-slate-200', 'whitespace-pre-wrap');
-          bubble.textContent = reply;
-        }
-      } catch (err) {
-        const bubble = document.getElementById(loadingId)?.querySelector('div:last-child');
-        if (bubble) bubble.textContent = 'Lỗi kết nối AI. Vui lòng thử lại sau!';
-      }
-      container.scrollTop = container.scrollHeight;
+    // Kiểm tra nếu server trả về lỗi JSON (ví dụ thiếu secret)
+    const contentType = response.headers.get('content-type') || '';
+    if (contentType.includes('application/json')) {
+      const errData = await response.json();
+      replyBox.textContent = errData.error || 'Có lỗi xảy ra.';
+      return;
     }
+
+    // 4. Đọc luồng stream (text/event-stream) từ Edge Function
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder('utf-8');
+    let fullText = '';
+    replyBox.textContent = '';
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+
+      const chunk = decoder.decode(value, { stream: true });
+      const lines = chunk.split('\n');
+
+      for (const line of lines) {
+        if (line.startsWith('data: ') && line !== 'data: [DONE]') {
+          try {
+            const json = JSON.parse(line.slice(6));
+            const delta = json.choices?.[0]?.delta?.content || '';
+            if (delta) {
+              fullText += delta;
+              replyBox.textContent = fullText;
+              container.scrollTop = container.scrollHeight;
+            }
+          } catch (_) {}
+        }
+      }
+    }
+
+    if (!fullText) replyBox.textContent = 'Không nhận được phản hồi từ AI.';
+  } catch (err) {
+    console.error(err);
+    replyBox.textContent = 'Lỗi kết nối tới máy chủ AI!';
+    showToast('Không thể kết nối tới Trợ lý AI!', 'error');
+  }
+}
     
     const SUPABASE_URL = "https://zgkdrxwyylecszxywiqm.supabase.co";
     const SUPABASE_KEY = "sb_publishable_ma1C-Vbj3wI4He3ut084OA_RwA4VryR";
