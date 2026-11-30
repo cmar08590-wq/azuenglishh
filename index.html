@@ -8749,15 +8749,14 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
     }, { passive: true });
   })();
 </script>
-  <!-- ========================================================= -->
-<!-- NẠP FILE PDF NẶNG TỪ GOOGLE DRIVE VÀO PDF.JS (API KEY V3) -->
+ <!-- ========================================================= -->
+<!-- NẠP FILE PDF DRIVE VÀO PDF.JS + OCR + BOOKMARK TRỰC TIẾP  -->
 <!-- ========================================================= -->
 <script>
-  (function initGoogleDrivePdfBridgeV2() {
-    // 1. DÁN MÃ GOOGLE DRIVE API KEY (AIzaSy...) CỦA BẠN VÀO DÒNG DƯỚI:
+  (function initGoogleDrivePdfBridgeV3() {
+    // 1. DÁN API KEY CỦA BẠN VÀO ĐÂY:
     const GOOGLE_DRIVE_API_KEY = 'AIzaSyCyyg56F7PY7RwD46hxi3w7e4aUHI20HcM';
 
-    // Trích xuất File ID chuẩn từ mọi dạng link Google Drive
     window.extractGoogleDriveFileId = function(url) {
       if (!url || typeof url !== 'string') return null;
       const patterns = [
@@ -8772,241 +8771,281 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
       return null;
     };
 
-    // Lấy tên file gốc & dung lượng từ Google Drive API
-    async function fetchGoogleDriveFileMeta(fileId) {
-      if (!GOOGLE_DRIVE_API_KEY || GOOGLE_DRIVE_API_KEY.includes('DAN_API_KEY')) return null;
+    // Nạp động thư viện PDF.js & Tesseract OCR nếu trang chưa có sẵn
+    async function ensurePdfJsLoaded() {
+      if (typeof pdfjsLib !== 'undefined') return;
+      await new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+        s.onload = () => {
+          pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+          resolve();
+        };
+        s.onerror = reject;
+        document.head.appendChild(s);
+      });
+    }
+
+    async function ensureTesseractLoaded() {
+      if (typeof Tesseract !== 'undefined') return;
+      await new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+        s.onload = resolve;
+        s.onerror = reject;
+        document.head.appendChild(s);
+      });
+    }
+
+    // Dựng giao diện trình đọc PDF.js + OCR ngay vào chỗ của iframe Drive
+    function mountAzuPdfViewerUI(containerEl) {
+      let wrap = document.getElementById('azuDrivePdfJsWrapper');
+      if (wrap) {
+        wrap.classList.remove('hidden');
+        return wrap;
+      }
+
+      wrap = document.createElement('div');
+      wrap.id = 'azuDrivePdfJsWrapper';
+      wrap.className = 'w-full h-full flex flex-col bg-slate-950 rounded-2xl overflow-hidden border border-slate-800';
+      wrap.innerHTML = `
+        <!-- Thanh điều khiển trang & OCR -->
+        <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-slate-900 border-b border-slate-800 text-xs text-slate-200 shrink-0">
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="azuDrivePrevPage()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-indigo-600 font-bold transition"><i class="fa-solid fa-chevron-left"></i></button>
+            <span class="px-2 font-extrabold text-amber-300">Trang <span id="azuDrivePageNum">1</span> / <span id="azuDrivePageCount">?</span></span>
+            <button type="button" onclick="azuDriveNextPage()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-indigo-600 font-bold transition"><i class="fa-solid fa-chevron-right"></i></button>
+            <button type="button" onclick="azuDriveZoom(-0.2)" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700" title="Thu nhỏ"><i class="fa-solid fa-magnifying-glass-minus"></i></button>
+            <button type="button" onclick="azuDriveZoom(0.2)" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700" title="Phóng to"><i class="fa-solid fa-magnifying-glass-plus"></i></button>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="azuDriveBookmarkBadge" class="hidden sm:inline-block text-[11px] text-emerald-400 font-bold"><i class="fa-solid fa-bookmark"></i> Đã lưu trang</span>
+            <button type="button" id="azuDriveOcrBtn" onclick="azuRunOcrOnCurrentPage()" class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:opacity-90 text-white font-extrabold flex items-center gap-1.5 shadow">
+              <i class="fa-solid fa-wand-magic-sparkles"></i> Quét OCR trang này
+            </button>
+          </div>
+        </div>
+
+        <!-- Thanh trạng thái tải file -->
+        <div id="azuDriveStatusBanner" class="px-4 py-3 bg-indigo-950/70 border-b border-indigo-500/30 text-xs text-indigo-200 font-bold flex items-center gap-2">
+          <i class="fa-solid fa-spinner fa-spin text-indigo-400"></i>
+          <span id="azuDriveStatusText">Đang chuẩn bị tải tài liệu...</span>
+        </div>
+
+        <!-- Khu vực hiển thị trang PDF (Canvas + Lớp chữ bôi đen) -->
+        <div id="azuDriveCanvasScroll" class="flex-1 overflow-auto p-3 flex flex-col items-center gap-3 relative">
+          <div id="azuDrivePageStage" class="relative shadow-2xl bg-white">
+            <canvas id="azuDrivePdfCanvas" class="block max-w-full h-auto"></canvas>
+            <div id="azuDriveTextLayer" class="absolute inset-0 overflow-hidden leading-none select-text" style="color: transparent;"></div>
+          </div>
+
+          <!-- Khung kết quả OCR (hiện ra khi quét sách scan để bôi đen dịch/Flashcard) -->
+          <div id="azuDriveOcrResultBox" class="hidden w-full max-w-2xl bg-slate-900 border border-indigo-500/50 rounded-2xl p-4 text-slate-100 space-y-2 shadow-xl">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+              <span class="text-xs font-extrabold text-amber-300"><i class="fa-solid fa-file-lines"></i> Văn bản trích xuất từ OCR (Bôi đen từ bất kỳ để Dịch / Lưu Flashcard)</span>
+              <button type="button" onclick="document.getElementById('azuDriveOcrResultBox').classList.add('hidden')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div id="azuDriveOcrTextContent" class="text-sm leading-relaxed whitespace-pre-wrap select-text text-slate-100 font-medium"></div>
+          </div>
+        </div>
+      `;
+
+      containerEl.appendChild(wrap);
+      return wrap;
+    }
+
+    let state = {
+      pdfDoc: null,
+      pageNum: 1,
+      scale: 1.35,
+      docKey: '',
+      docTitle: '',
+      rendering: false
+    };
+
+    async function renderPage(num) {
+      if (!state.pdfDoc || state.rendering) return;
+      state.rendering = true;
+      state.pageNum = Math.max(1, Math.min(num, state.pdfDoc.numPages));
+
+      document.getElementById('azuDrivePageNum').textContent = state.pageNum;
+      document.getElementById('azuDrivePageCount').textContent = state.pdfDoc.numPages;
+
+      // Lưu dấu trang tự động
+      if (state.docKey) {
+        const bookmarks = JSON.parse(localStorage.getItem('azu_pdf_bookmarks_v1') || '{}');
+        bookmarks[state.docKey] = state.pageNum;
+        localStorage.setItem('azu_pdf_bookmarks_v1', JSON.stringify(bookmarks));
+        localStorage.setItem('azu_last_study_doc', JSON.stringify({
+          key: state.docKey,
+          title: state.docTitle,
+          page: state.pageNum,
+          updatedAt: Date.now()
+        }));
+      }
+
+      const page = await state.pdfDoc.getPage(state.pageNum);
+      const viewport = page.getViewport({ scale: state.scale });
+      const canvas = document.getElementById('azuDrivePdfCanvas');
+      const ctx = canvas.getContext('2d');
+      canvas.height = viewport.height;
+      canvas.width = viewport.width;
+
+      await page.render({ canvasContext: ctx, viewport }).promise;
+
+      // Render lớp chữ điện tử (nếu file PDF có sẵn text layer) để bôi đen trực tiếp
+      const textLayerDiv = document.getElementById('azuDriveTextLayer');
+      textLayerDiv.innerHTML = '';
+      textLayerDiv.style.width = `${viewport.width}px`;
+      textLayerDiv.style.height = `${viewport.height}px`;
       try {
-        const metaUrl = `https://www.googleapis.com/drive/v3/files/${fileId}?fields=name,size,mimeType&key=${encodeURIComponent(GOOGLE_DRIVE_API_KEY)}`;
-        const res = await fetch(metaUrl);
-        if (!res.ok) return null;
-        return await res.json();
-      } catch (e) {
-        return null;
+        const textContent = await page.getTextContent();
+        if (textContent && textContent.items && textContent.items.length > 0 && pdfjsLib.renderTextLayer) {
+          pdfjsLib.renderTextLayer({
+            textContentSource: textContent,
+            container: textLayerDiv,
+            viewport: viewport,
+            textDivs: []
+          });
+        }
+      } catch (e) {}
+
+      state.rendering = false;
+    }
+
+    window.azuDrivePrevPage = () => { if (state.pageNum > 1) renderPage(state.pageNum - 1); };
+    window.azuDriveNextPage = () => { if (state.pdfDoc && state.pageNum < state.pdfDoc.numPages) renderPage(state.pageNum + 1); };
+    window.azuDriveZoom = (delta) => {
+      state.scale = Math.max(0.6, Math.min(2.6, state.scale + delta));
+      renderPage(state.pageNum);
+    };
+
+    // Chạy OCR cho trang sách scan hiện tại (hỗ trợ cả Tiếng Anh + Tiếng Trung Giản Thể)
+    window.azuRunOcrOnCurrentPage = async function() {
+      const canvas = document.getElementById('azuDrivePdfCanvas');
+      const btn = document.getElementById('azuDriveOcrBtn');
+      const box = document.getElementById('azuDriveOcrResultBox');
+      const out = document.getElementById('azuDriveOcrTextContent');
+      if (!canvas) return;
+
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang quét OCR...';
+      box.classList.remove('hidden');
+      out.textContent = 'Đang nhận diện mặt chữ (Tiếng Anh & Tiếng Trung), vui lòng đợi vài giây...';
+
+      try {
+        await ensureTesseractLoaded();
+        const lang = /HSK|Trung|中文|汉语/i.test(state.docTitle) ? 'chi_sim+eng' : 'eng+chi_sim';
+        const result = await Tesseract.recognize(canvas, lang);
+        const text = (result && result.data && result.data.text) ? result.data.text.trim() : '';
+        out.textContent = text || 'Không nhận diện được chữ trên trang này.';
+        box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      } catch (err) {
+        out.textContent = 'Lỗi quét OCR: ' + err.message;
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles"></i> Quét OCR trang này';
+      }
+    };
+
+    // Tải file PDF từ Google Drive API v3
+    async function loadDrivePdfIntoContainer(driveUrl, docTitle, targetContainer) {
+      const fileId = window.extractGoogleDriveFileId(driveUrl);
+      if (!fileId) return;
+
+      const wrap = mountAzuPdfViewerUI(targetContainer);
+      const statusBanner = document.getElementById('azuDriveStatusBanner');
+      const statusText = document.getElementById('azuDriveStatusText');
+      statusBanner.classList.remove('hidden');
+      statusText.textContent = 'Đang kết nối Google Drive API...';
+
+      try {
+        await ensurePdfJsLoaded();
+
+        const hasKey = GOOGLE_DRIVE_API_KEY && !GOOGLE_DRIVE_API_KEY.includes('DAN_API_KEY');
+        const apiUrl = hasKey
+          ? `https://www.googleapis.com/drive/v3/files/${fileId}?alt=media&key=${encodeURIComponent(GOOGLE_DRIVE_API_KEY)}`
+          : `https://corsproxy.io/?${encodeURIComponent(`https://drive.google.com/uc?export=download&id=${fileId}`)}`;
+
+        const response = await fetch(apiUrl);
+        if (!response.ok) {
+          throw new Error(`Google Drive từ chối truy cập (Mã lỗi ${response.status}). Hãy kiểm tra quyền chia sẻ công khai của file hoặc giới hạn tên miền của API Key.`);
+        }
+
+        const contentLength = parseInt(response.headers.get('content-length') || '0', 10);
+        let buffer;
+        if (response.body && contentLength > 0) {
+          const reader = response.body.getReader();
+          const chunks = [];
+          let received = 0;
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            chunks.push(value);
+            received += value.length;
+            const pct = Math.min(99, Math.round((received / contentLength) * 100));
+            statusText.textContent = `Đang tải sách: ${pct}% (${(received / 1048576).toFixed(1)} / ${(contentLength / 1048576).toFixed(1)} MB)...`;
+          }
+          const combined = new Uint8Array(received);
+          let pos = 0;
+          for (const c of chunks) { combined.set(c, pos); pos += c.length; }
+          buffer = combined.buffer;
+        } else {
+          buffer = await response.arrayBuffer();
+        }
+
+        const headerStr = String.fromCharCode(...new Uint8Array(buffer.slice(0, 5)));
+        if (headerStr !== '%PDF-') {
+          throw new Error('File trên Drive chưa bật quyền "Bất kỳ ai có đường liên kết đều có thể xem".');
+        }
+
+        state.docKey = `gdrive_${fileId}`;
+        state.docTitle = docTitle || 'Tài liệu Google Drive';
+        state.pdfDoc = await pdfjsLib.getDocument({ data: new Uint8Array(buffer) }).promise;
+
+        const bookmarks = JSON.parse(localStorage.getItem('azu_pdf_bookmarks_v1') || '{}');
+        const savedPage = bookmarks[state.docKey] || 1;
+
+        statusBanner.classList.add('hidden');
+        await renderPage(savedPage);
+      } catch (err) {
+        statusText.innerHTML = `<span class="text-rose-400">⚠️ ${err.message}</span>`;
       }
     }
 
-    // Tải luồng dữ liệu nhị phân PDF (hỗ trợ file nặng >25MB qua Drive API v3)
-    window.fetchGoogleDrivePdfBuffer = async function(driveUrl, onProgress) {
-      const fileId = window.extractGoogleDriveFileId(driveUrl);
-      if (!fileId) throw new Error('Link Google Drive không hợp lệ.');
-
-      const hasValidKey = GOOGLE_DRIVE_API_KEY && !GOOGLE_DRIVE_API_KEY.includes('DAN_API_KEY');
-      const fetchCandidates = [];
-
-      // Ưu tiên số 1: Google Drive API v3 (vượt qua giới hạn cảnh báo virus cho file nặng 100MB+)
-      if (hasValidKey) {
-        fetchCandidates.push({
-          label: 'Google Drive API v3',
-          url: `https://www.googleapis.com/drive/v3/files/${fileId}?alt=media&key=${encodeURIComponent(GOOGLE_DRIVE_API_KEY)}`
-        });
-      }
-
-      // Kênh dự phòng nếu chưa dán API Key hoặc file nhẹ <25MB
-      const fallbackUrl = `https://drive.google.com/uc?export=download&id=${fileId}`;
-      fetchCandidates.push(
-        { label: 'Direct Drive', url: fallbackUrl },
-        { label: 'Proxy 1', url: `https://corsproxy.io/?${encodeURIComponent(fallbackUrl)}` }
-      );
-
-      let lastError = null;
-      for (let i = 0; i < fetchCandidates.length; i++) {
-        try {
-          if (typeof onProgress === 'function') {
-            onProgress(`Đang tải dữ liệu PDF (${fetchCandidates[i].label})...`);
-          }
-
-          const response = await fetch(fetchCandidates[i].url);
-          if (!response.ok) {
-            if (response.status === 403 || response.status === 404) {
-              throw new Error('Không truy cập được file (kiểm tra quyền "Bất kỳ ai có liên kết" hoặc giới hạn tên miền API Key).');
-            }
-            throw new Error(`Lỗi HTTP ${response.status}`);
-          }
-
-          // Đọc theo từng chunk (ReadableStream) để hiển thị tiến trình % cho file nặng
-          const contentLength = parseInt(response.headers.get('content-length') || '0', 10);
-          let buffer;
-
-          if (response.body && contentLength > 0) {
-            const reader = response.body.getReader();
-            const chunks = [];
-            let received = 0;
-            while (true) {
-              const { done, value } = await reader.read();
-              if (done) break;
-              chunks.push(value);
-              received += value.length;
-              if (typeof onProgress === 'function') {
-                const percent = Math.min(99, Math.round((received / contentLength) * 100));
-                const mbDone = (received / (1024 * 1024)).toFixed(1);
-                const mbTotal = (contentLength / (1024 * 1024)).toFixed(1);
-                onProgress(`Đang tải PDF: ${percent}% (${mbDone}/${mbTotal} MB)...`);
-              }
-            }
-            const combined = new Uint8Array(received);
-            let offset = 0;
-            for (const chunk of chunks) {
-              combined.set(chunk, offset);
-              offset += chunk.length;
-            }
-            buffer = combined.buffer;
-          } else {
-            buffer = await response.arrayBuffer();
-          }
-
-          // Kiểm tra 5 byte đầu tiên có chuẩn định dạng "%PDF-" không
-          const headerBytes = new Uint8Array(buffer.slice(0, 5));
-          const headerStr = String.fromCharCode(...headerBytes);
-          if (headerStr !== '%PDF-') {
-            throw new Error('Dữ liệu nhận về không phải file PDF chuẩn (file có thể chưa bật chia sẻ công khai).');
-          }
-
-          return new Uint8Array(buffer);
-        } catch (err) {
-          lastError = err;
-        }
-      }
-
-      throw lastError || new Error('Không thể tải file PDF từ Google Drive.');
-    };
-
-    // Hàm mở file PDF Google Drive vào trình đọc PDF.js của AZU
-    window.openGoogleDrivePdfInReader = async function(driveUrl, customTitle) {
-      const fileId = window.extractGoogleDriveFileId(driveUrl);
-      if (!fileId) {
-        if (typeof showToast === 'function') showToast('Link Google Drive không đúng định dạng!');
-        return false;
-      }
-
-      const docKey = `gdrive_${fileId}`;
-      if (typeof showToast === 'function') showToast('Đang kết nối Google Drive...');
-
-      try {
-        // Lấy tên file thật từ Drive nếu người dùng chưa đặt tên riêng
-        let docTitle = customTitle;
-        if (!docTitle || docTitle.startsWith('http')) {
-          const meta = await fetchGoogleDriveFileMeta(fileId);
-          docTitle = (meta && meta.name) ? meta.name : `Tài liệu Drive (${fileId.slice(0, 6)})`;
-        }
-
-        const pdfUint8Array = await window.fetchGoogleDrivePdfBuffer(driveUrl, (statusMsg) => {
-          if (typeof showToast === 'function') showToast(statusMsg);
-        });
-
-        if (typeof pdfjsLib === 'undefined') {
-          throw new Error('Thư viện PDF.js chưa được tải trên trang.');
-        }
-
-        // Khôi phục trang đang đọc dở từ localStorage
-        const savedBookmarks = JSON.parse(localStorage.getItem('azu_pdf_bookmarks_v1') || '{}');
-        const startPage = savedBookmarks[docKey] || 1;
-
-        const loadingTask = pdfjsLib.getDocument({ data: pdfUint8Array });
-        const pdfDoc = await loadingTask.promise;
-
-        window.currentPdfDoc = pdfDoc;
-        window.currentPdfKey = docKey;
-        window.currentPdfTitle = docTitle;
-        window.currentPdfPage = Math.min(startPage, pdfDoc.numPages);
-
-        // Hiển thị modal đọc PDF.js và ẩn iframe preview cũ của Drive
-        const readerModal = document.getElementById('pdfReaderModal') || document.getElementById('documentViewerModal');
-        if (readerModal) readerModal.classList.remove('hidden');
-
-        const driveIframe = document.getElementById('drivePreviewIframe') || document.querySelector('#pdfReaderModal iframe');
-        const pdfCanvas = document.getElementById('pdfRenderCanvas') || document.querySelector('#pdfReaderModal canvas');
-        if (driveIframe) driveIframe.classList.add('hidden');
-        if (pdfCanvas) pdfCanvas.classList.remove('hidden');
-
-        if (typeof renderPdfPage === 'function') {
-          await renderPdfPage(window.currentPdfPage);
-        } else if (typeof loadPdfFromData === 'function') {
-          await loadPdfFromData(pdfUint8Array, docTitle, docKey);
-        }
-
-        // Cập nhật ngay thẻ "Tiếp tục học" ở Sảnh Chính
-        window.saveGoogleDriveBookmark(window.currentPdfPage);
-
-        if (typeof showToast === 'function') {
-          showToast(`Đã mở "${docTitle}" (${pdfDoc.numPages} trang) - Dừng ở trang ${window.currentPdfPage}`);
-        }
-        return true;
-      } catch (error) {
-        console.error('[AZU Drive API v3]', error);
-        if (typeof showToast === 'function') showToast(`Lỗi: ${error.message}`);
-        return false;
-      }
-    };
-
-    // Lưu vị trí trang đang đọc vào localStorage
-    window.saveGoogleDriveBookmark = function(pageNum) {
-      if (!window.currentPdfKey || !window.currentPdfKey.startsWith('gdrive_')) return;
-      const savedBookmarks = JSON.parse(localStorage.getItem('azu_pdf_bookmarks_v1') || '{}');
-      savedBookmarks[window.currentPdfKey] = pageNum;
-      localStorage.setItem('azu_pdf_bookmarks_v1', JSON.stringify(savedBookmarks));
-
-      localStorage.setItem('azu_last_study_doc', JSON.stringify({
-        key: window.currentPdfKey,
-        title: window.currentPdfTitle || 'Tài liệu Google Drive',
-        page: pageNum,
-        updatedAt: Date.now()
-      }));
-    };
-
-    // Tự động bắt sự kiện click vào bất kỳ link Google Drive nào trong Kho Tài Liệu
-    document.addEventListener('click', function(e) {
-      const target = e.target.closest('[data-drive-url], a[href*="drive.google.com"]');
-      if (!target) return;
-
-      const url = target.getAttribute('data-drive-url') || target.getAttribute('href');
-      if (url && url.includes('drive.google.com') && window.extractGoogleDriveFileId(url)) {
-        if (target.closest('#documentsView, #hubView, .doc-item-card')) {
-          e.preventDefault();
-          const title = target.getAttribute('data-doc-title') || target.textContent.trim();
-          window.openGoogleDrivePdfInReader(url, title);
-        }
-      }
-    });
-    // 6. TỰ ĐỘNG BẮT MỌI IFRAME GOOGLE DRIVE KHI MỞ TÀI LIỆU & CHUYỂN SANG PDF.JS
+    // Tự động chặn mọi iframe Google Drive trong Modal xem tài liệu
     const interceptDriveIframe = (iframeEl) => {
       if (!iframeEl || iframeEl.tagName !== 'IFRAME') return;
       const src = iframeEl.getAttribute('src') || '';
-      if (src.includes('drive.google.com') && window.extractGoogleDriveFileId(src)) {
-        // Ngăn iframe Drive tải đè lên
-        iframeEl.removeAttribute('src');
-        iframeEl.classList.add('hidden');
+      if (!src.includes('drive.google.com') || !window.extractGoogleDriveFileId(src)) return;
 
-        // Lấy tiêu đề tài liệu đang hiển thị trên thanh header của Modal (nếu có)
-        const modalContainer = iframeEl.closest('[id*="Modal"], [id*="Viewer"], .fixed');
-        const headingEl = modalContainer ? modalContainer.querySelector('h2, h3, .font-bold, .font-extrabold') : null;
-        const docTitle = headingEl ? headingEl.textContent.trim() : '';
+      const parentBox = iframeEl.parentElement;
+      iframeEl.removeAttribute('src');
+      iframeEl.classList.add('hidden');
 
-        window.openGoogleDrivePdfInReader(src, docTitle);
+      const modal = iframeEl.closest('.fixed, [id*="Modal"], [id*="Viewer"]');
+      const titleEl = modal ? modal.querySelector('h2, h3, .font-bold, .font-extrabold') : null;
+      const docTitle = titleEl ? titleEl.textContent.trim() : '';
+
+      if (parentBox) {
+        loadDrivePdfIntoContainer(src, docTitle, parentBox);
       }
     };
 
-    // Quét ngay khi thuộc tính src của bất kỳ iframe nào thay đổi
-    const driveIframeObserver = new MutationObserver((mutations) => {
+    const observer = new MutationObserver((mutations) => {
       for (const m of mutations) {
         if (m.type === 'attributes' && m.attributeName === 'src') {
           interceptDriveIframe(m.target);
         } else if (m.type === 'childList') {
-          m.addedNodes.forEach((node) => {
-            if (node.tagName === 'IFRAME') interceptDriveIframe(node);
-            else if (node.querySelectorAll) {
-              node.querySelectorAll('iframe[src*="drive.google.com"]').forEach(interceptDriveIframe);
-            }
+          m.addedNodes.forEach((n) => {
+            if (n.tagName === 'IFRAME') interceptDriveIframe(n);
+            else if (n.querySelectorAll) n.querySelectorAll('iframe[src*="drive.google.com"]').forEach(interceptDriveIframe);
           });
         }
       }
     });
 
-    driveIframeObserver.observe(document.body, {
-      subtree: true,
-      childList: true,
-      attributes: true,
-      attributeFilter: ['src']
-    });
+    observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['src'] });
   })();
 </script>
 </body>
