@@ -8734,28 +8734,17 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
       }
     };
 
-    // 1. Lấy danh sách đúng từ kho bộ thẻ thật của AZU (azu_flashcard_decks)
+    // 1. Lấy danh sách trực tiếp từ biến flashcardDecks trong RAM (hoặc localStorage)
     function getAvailableFlashcardDecks() {
-      const decks = [];
-      try {
-        const storedDecks = JSON.parse(localStorage.getItem('azu_flashcard_decks') || '[]');
-        if (Array.isArray(storedDecks)) {
-          storedDecks.forEach(d => {
-            if (d && d.name) {
-              decks.push({ id: d.id || ('deck_' + d.name), name: d.name.trim(), isPublicBox: false });
-            }
-          });
-        }
-      } catch (e) {}
+      const sourceDecks = (typeof flashcardDecks !== 'undefined' && Array.isArray(flashcardDecks))
+        ? flashcardDecks
+        : JSON.parse(localStorage.getItem('azu_flashcard_decks') || '[]');
 
-      // Thêm tùy chọn lưu vào kho Từ vựng tự do chung (azu_public_custom_cards)
-      decks.push({
-        id: '__PUBLIC_CUSTOM__',
-        name: 'Kho Từ Vựng Tự Do (Thẻ ngoài bộ)',
-        isPublicBox: true
-      });
-
-      return decks;
+      return sourceDecks.map(d => ({
+        id: d.id,
+        name: d.name,
+        icon: d.icon || '📁'
+      }));
     }
 
     window.toggleNewDeckInput = function(val) {
@@ -8830,7 +8819,7 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
       const lastDeckId = localStorage.getItem('azu_last_selected_deck_id') || (decks[0]?.id || '');
 
       selectEl.innerHTML = decks.map(d =>
-        `<option value="${d.id.replace(/"/g, '&quot;')}" ${d.id === lastDeckId ? 'selected' : ''}>📁 ${d.name}</option>`
+        `<option value="${d.id.replace(/"/g, '&quot;')}" ${d.id === lastDeckId ? 'selected' : ''}>${d.icon} ${d.name}</option>`
       ).join('') + `<option value="__NEW_DECK__">➕ Tạo bộ thẻ mới...</option>`;
 
       if (newDeckWrap) newDeckWrap.classList.add('hidden');
@@ -8850,7 +8839,7 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
       }
     };
 
-    // 2. Lưu đúng định dạng { id, word, meaning } vào bên trong azu_flashcard_decks hoặc azu_public_custom_cards
+    // 2. Đẩy thẻ mới thẳng vào biến flashcardDecks trong RAM + đồng bộ localStorage + vẽ lại UI
     window.confirmSaveQuickFlashcard = function() {
       const word = (document.getElementById('azuPickerCardFront')?.value || '').trim();
       const meaning = (document.getElementById('azuPickerCardBack')?.value || '').trim() || '(Chưa nhập nghĩa)';
@@ -8869,58 +8858,53 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
         meaning: meaning
       };
 
-      let targetLabel = '';
+      const targetDecksList = (typeof flashcardDecks !== 'undefined' && Array.isArray(flashcardDecks))
+        ? flashcardDecks
+        : JSON.parse(localStorage.getItem('azu_flashcard_decks') || '[]');
 
-      if (selectVal === '__PUBLIC_CUSTOM__') {
-        // Lưu vào Kho Từ Vựng Tự Do (azu_public_custom_cards)
-        const pubCards = JSON.parse(localStorage.getItem('azu_public_custom_cards') || '[]');
-        pubCards.unshift(newCard);
-        localStorage.setItem('azu_public_custom_cards', JSON.stringify(pubCards));
-        localStorage.setItem('azu_last_selected_deck_id', '__PUBLIC_CUSTOM__');
-        targetLabel = 'Kho Từ Vựng Tự Do';
-      } else {
-        // Lưu trực tiếp vào mảng cards[] của bộ thẻ trong azu_flashcard_decks
-        const allDecks = JSON.parse(localStorage.getItem('azu_flashcard_decks') || '[]');
-        let targetDeckObj = null;
+      let targetDeckObj = null;
 
-        if (selectVal === '__NEW_DECK__') {
-          if (!newDeckName) {
-            if (typeof showToast === 'function') showToast('Vui lòng nhập tên bộ thẻ mới!', 'error');
-            return;
-          }
-          targetDeckObj = {
-            id: 'deck_' + Date.now(),
-            icon: isChinese ? 'CN' : 'GB',
-            lang: isChinese ? 'zh' : 'en',
-            name: newDeckName,
-            cards: [newCard]
-          };
-          allDecks.push(targetDeckObj);
-        } else {
-          targetDeckObj = allDecks.find(d => d.id === selectVal);
-          if (targetDeckObj) {
-            if (!Array.isArray(targetDeckObj.cards)) targetDeckObj.cards = [];
-            targetDeckObj.cards.unshift(newCard);
-          }
+      if (selectVal === '__NEW_DECK__') {
+        if (!newDeckName) {
+          if (typeof showToast === 'function') showToast('Vui lòng nhập tên bộ thẻ mới!', 'error');
+          return;
         }
-
+        targetDeckObj = {
+          id: 'deck_' + Date.now(),
+          name: newDeckName,
+          lang: isChinese ? 'zh' : 'en',
+          icon: isChinese ? '🇨🇳' : '🇬🇧',
+          cards: [newCard]
+        };
+        targetDecksList.push(targetDeckObj);
+      } else {
+        targetDeckObj = targetDecksList.find(d => d.id === selectVal);
         if (targetDeckObj) {
-          localStorage.setItem('azu_flashcard_decks', JSON.stringify(allDecks));
-          localStorage.setItem('azu_last_selected_deck_id', targetDeckObj.id);
-          targetLabel = targetDeckObj.name;
+          if (!Array.isArray(targetDeckObj.cards)) targetDeckObj.cards = [];
+          targetDeckObj.cards.unshift(newCard);
         }
       }
 
-      // Gọi các hàm vẽ lại giao diện tab Flashcard
-      ['renderFlashcardDecks', 'renderCustomFlashcards', 'loadFlashcards', 'initFlashcards'].forEach(fn => {
-        if (typeof window[fn] === 'function') {
-          try { window[fn](); } catch (e) {}
-        }
-      });
+      if (!targetDeckObj) {
+        if (typeof showToast === 'function') showToast('Không tìm thấy bộ thẻ đã chọn!', 'error');
+        return;
+      }
+
+      if (typeof flashcardDecks !== 'undefined') {
+        flashcardDecks = targetDecksList;
+      }
+      localStorage.setItem('azu_flashcard_decks', JSON.stringify(targetDecksList));
+      localStorage.setItem('azu_last_selected_deck_id', targetDeckObj.id);
+
+      if (typeof saveDecks === 'function') saveDecks();
+      if (typeof renderDecks === 'function') renderDecks();
+      if (typeof activeDeckId !== 'undefined' && activeDeckId === targetDeckObj.id && typeof openDeck === 'function') {
+        openDeck(targetDeckObj.id);
+      }
 
       closeQuickDeckPicker();
       if (typeof showToast === 'function') {
-        showToast(`Đã lưu "${word}" vào [${targetLabel}]!`);
+        showToast(`Đã lưu "${word}" vào [${targetDeckObj.name}]!`);
       }
     };
 
