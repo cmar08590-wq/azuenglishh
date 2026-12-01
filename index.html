@@ -8307,8 +8307,8 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
 </div>
 
 <script>
-  // =========================================================
-  // LOGIC 1: NHẠC NỀN 4 MÙA & PLAYLIST SPOTIFY
+ // =========================================================
+  // LOGIC 1: NHẠC NỀN 4 MÙA & PLAYLIST SPOTIFY / NHACCUATUI
   // =========================================================
   (function initAzuMusicAndSpotify() {
     const SEASON_AUDIO_FILES = {
@@ -8326,35 +8326,65 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
     };
 
     function buildMusicEmbedFromUrl(rawUrl) {
-      const url = (rawUrl || '').trim();
+      let url = (rawUrl || '').trim();
       if (!url) return null;
 
-      // 1. NhacCuaTui Playlist (Hỗ trợ cả /playlist/bF3YwOMEfdpC, /playlist/ten.ID.html, /l/ID, /lh/auto/ID)
-      const nctList = url.match(/nhaccuatui\.com\/(?:playlist\/(?:[^\/?#]+\.)?|l\/|lh\/(?:auto|normal)\/)([a-zA-Z0-9]+)/i);
-      if (nctList && nctList[1]) {
-        return { url: `https://www.nhaccuatui.com/lh/auto/${nctList[1]}`, height: '360' };
+      if (!/^https?:\/\//i.test(url)) {
+        url = 'https://' + url;
       }
 
-      // 2. NhacCuaTui Bài hát lẻ (Hỗ trợ cả /song/ID, /bai-hat/ten.ID.html, /m/ID)
-      const nctSong = url.match(/nhaccuatui\.com\/(?:song\/|bai-hat\/(?:[^\/?#]+\.)?|m\/|mh\/(?:auto|normal)\/)([a-zA-Z0-9]+)/i);
-      if (nctSong && nctSong[1]) {
-        return { url: `https://www.nhaccuatui.com/mh/auto/${nctSong[1]}`, height: '220' };
+      // 1. NhacCuaTui / NCT.vn (Giữ nguyên link gốc để tránh lỗi 404)
+      if (/(?:nhaccuatui\.com|nct\.vn)/i.test(url)) {
+        return {
+          provider: 'nct',
+          url: url,
+          height: '350'
+        };
       }
 
-      // 3. Spotify Playlist / Album / Track
+      // 2. Spotify Playlist / Album / Track
       const spMatch = url.match(/open\.spotify\.com\/(?:intl-[a-z]+\/)?(playlist|album|track)\/([a-zA-Z0-9]+)/i);
       if (spMatch) {
-        return { url: `https://open.spotify.com/embed/${spMatch[1]}/${spMatch[2]}?utm_source=generator&theme=0`, height: '352' };
+        return {
+          provider: 'spotify',
+          url: `https://open.spotify.com/embed/${spMatch[1]}/${spMatch[2]}?utm_source=generator&theme=0`,
+          height: '352'
+        };
       }
 
       return null;
     }
-    
+
+    function renderMusicPlayerState(url, provider, height) {
+      const iframe = document.getElementById('azuSpotifyIframe');
+      if (!iframe) return;
+
+      let wrap = document.getElementById('azuSpotifyWrap');
+      if (!wrap) {
+        wrap = document.createElement('div');
+        wrap.id = 'azuSpotifyWrap';
+        iframe.parentNode.insertBefore(wrap, iframe);
+        wrap.appendChild(iframe);
+      }
+
+      const isNct = provider === 'nct' || /(?:nhaccuatui\.com|nct\.vn)/i.test(url);
+      if (isNct) {
+        wrap.classList.add('nct-compact-mode');
+      } else {
+        wrap.classList.remove('nct-compact-mode');
+        iframe.style.position = '';
+        iframe.style.top = '';
+        iframe.style.left = '';
+        iframe.style.width = '100%';
+        iframe.style.height = `${height || 352}px`;
+      }
+      iframe.src = url;
+    }
+
     let isBgPlaying = false;
     let synthTimer = null;
     let audioCtx = null;
 
-    // Chèn nút Headphones ngay cạnh nút Chuyển Mùa trên Header
     function injectMusicHeaderBtn() {
       if (document.getElementById('azuMusicHeaderBtn')) return;
       const seasonWrap = document.getElementById('azuSeasonHeaderWrap');
@@ -8366,7 +8396,7 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
       btn.type = 'button';
       btn.onclick = openAzuMusicModal;
       btn.className = 'w-9 h-9 rounded-full bg-slate-800 hover:bg-emerald-500/20 border border-slate-700 flex items-center justify-center text-emerald-400 text-sm transition cursor-pointer shadow-sm relative';
-      btn.title = 'Nhạc nền & Playlist Spotify';
+      btn.title = 'Nhạc nền & Playlist NhacCuaTui / Spotify';
       btn.innerHTML = `<i class="fa-solid fa-headphones"></i><span id="azuMusicPlayingDot" class="hidden absolute top-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>`;
       anchor.parentNode.insertBefore(btn, anchor.nextSibling);
     }
@@ -8378,7 +8408,6 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
       document.getElementById('azuMusicModal').classList.add('hidden');
     };
 
-    // Âm thanh Ambient Piano nhẹ dự phòng nếu bạn chưa tải file MP3 lên GitHub
     function startAmbientSynthFallback() {
       stopAmbientSynthFallback();
       const AudioContextClass = window.AudioContext || window.webkitAudioContext;
@@ -8437,7 +8466,6 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
       const candidates = SEASON_AUDIO_FILES[season] || ['lofi-study.mp3'];
       audio.volume = parseFloat(document.getElementById('azuBgVolumeSlider')?.value || '0.35');
 
-      // Thử phát file MP3 trên repo; nếu chưa có file MP3 sẽ tự chuyển sang giai điệu Piano êm dịu
       let loadedMp3 = false;
       for (const file of candidates) {
         try {
@@ -8460,11 +8488,10 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
     };
 
     window.switchSpotifyPreset = function(key) {
-      const iframe = document.getElementById('azuSpotifyIframe');
-      if (iframe && SPOTIFY_PRESETS[key]) {
-        iframe.src = SPOTIFY_PRESETS[key];
-        iframe.style.height = '352px';
+      if (SPOTIFY_PRESETS[key]) {
+        renderMusicPlayerState(SPOTIFY_PRESETS[key], 'spotify', '352');
         localStorage.setItem('azu_spotify_embed_url', SPOTIFY_PRESETS[key]);
+        localStorage.setItem('azu_spotify_provider', 'spotify');
       }
     };
 
@@ -8473,34 +8500,31 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
       if (!raw) return;
 
       const parsed = buildMusicEmbedFromUrl(raw);
-      const iframe = document.getElementById('azuSpotifyIframe');
-      if (!iframe) return;
-
       if (parsed) {
-        iframe.src = parsed.url;
-        iframe.style.height = `${parsed.height}px`;
+        renderMusicPlayerState(parsed.url, parsed.provider, parsed.height);
         localStorage.setItem('azu_spotify_embed_url', parsed.url);
+        localStorage.setItem('azu_spotify_provider', parsed.provider);
         localStorage.setItem('azu_spotify_embed_height', parsed.height);
-        const providerName = parsed.url.includes('nhaccuatui.com') ? 'NhacCuaTui' : 'Spotify';
-        if (typeof showToast === 'function') showToast(`Đã tải Playlist từ ${providerName}!`);
+        if (typeof showToast === 'function') {
+          showToast(`Đã tải Playlist từ ${parsed.provider === 'nct' ? 'NhacCuaTui' : 'Spotify'}!`);
+        }
       } else {
-        if (typeof showToast === 'function') showToast('Link không hợp lệ! Hãy dán link playlist NhacCuaTui hoặc Spotify.', 'error');
+        if (typeof showToast === 'function') {
+          showToast('Link không hợp lệ! Hãy dán link playlist NhacCuaTui hoặc Spotify.', 'error');
+        }
       }
     };
 
     // Khôi phục link Playlist đã lưu
     const savedSpotify = localStorage.getItem('azu_spotify_embed_url');
-    const savedHeight = localStorage.getItem('azu_spotify_embed_height');
+    const savedProvider = localStorage.getItem('azu_spotify_provider') || 'spotify';
+    const savedHeight = localStorage.getItem('azu_spotify_embed_height') || '352';
     if (savedSpotify) {
-      const iframe = document.getElementById('azuSpotifyIframe');
-      if (iframe) {
-        iframe.src = savedSpotify;
-        if (savedHeight) iframe.style.height = `${savedHeight}px`;
-      }
+      renderMusicPlayerState(savedSpotify, savedProvider, savedHeight);
     }
 
     injectMusicHeaderBtn();
-    })();
+  })();
 </script>
 <!-- ========================================================= -->
 <!-- THANH BÔI ĐEN HỢP NHẤT (ĐỌC + DỊCH + FLASHCARD) - 3 API   -->
