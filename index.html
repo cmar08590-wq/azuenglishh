@@ -8599,140 +8599,7 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
 
 <script>
   // Quét tất cả các bộ thẻ (decks/categories) hiện có trong localStorage
-    function getAvailableFlashcardDecks() {
-      const deckSet = new Set(['Từ vựng Đọc hiểu (Mặc định)', 'HSK 1 - Từ vựng', 'HSK 2 - Từ vựng', 'HSK 3 - Từ vựng', 'Tiếng Anh C1 / TOEFL']);
-      
-      // Lấy từ danh sách bộ thẻ tùy chỉnh nếu web có lưu
-      try {
-        const savedDecks = JSON.parse(localStorage.getItem('azu_custom_decks') || localStorage.getItem('azu_flashcard_decks') || '[]');
-        if (Array.isArray(savedDecks)) {
-          savedDecks.forEach(d => {
-            const name = typeof d === 'string' ? d : (d.name || d.title || d.deck);
-            if (name) deckSet.add(name.trim());
-          });
-        }
-      } catch (e) {}
-
-      // Quét thêm tên mục (deck/category/topic) từ các thẻ đã lưu trước đó
-      try {
-        const existingCards = JSON.parse(localStorage.getItem('azu_public_custom_cards') || '[]');
-        if (Array.isArray(existingCards)) {
-          existingCards.forEach(c => {
-            const cat = c.deck || c.category || c.topic || c.folder;
-            if (cat) deckSet.add(cat.trim());
-          });
-        }
-      } catch (e) {}
-
-      return Array.from(deckSet);
-    }
-
-    window.toggleNewDeckInput = function(val) {
-      const wrap = document.getElementById('azuPickerNewDeckWrap');
-      if (!wrap) return;
-      if (val === '__NEW_DECK__') {
-        wrap.classList.remove('hidden');
-        document.getElementById('azuPickerNewDeckName')?.focus();
-      } else {
-        wrap.classList.add('hidden');
-      }
-    };
-
-    window.closeQuickDeckPicker = function() {
-      document.getElementById('azuQuickDeckPickerModal')?.classList.add('hidden');
-    };
-
-    window.quickAddSelectedToFlashcard = async function() {
-      const text = getCleanSelection() || lastSelectedText;
-      if (!text) return;
-
-      const modal = document.getElementById('azuQuickDeckPickerModal');
-      const frontInp = document.getElementById('azuPickerCardFront');
-      const backInp = document.getElementById('azuPickerCardBack');
-      const selectEl = document.getElementById('azuPickerDeckSelect');
-      const newDeckWrap = document.getElementById('azuPickerNewDeckWrap');
-      const newDeckInp = document.getElementById('azuPickerNewDeckName');
-
-      if (!modal || !frontInp || !backInp || !selectEl) return;
-      if (modal.parentElement !== document.body) {
-        document.body.appendChild(modal);
-      }
-
-      // Nạp danh sách các mục / bộ thẻ vào dropdown
-      const decks = getAvailableFlashcardDecks();
-      const lastUsedDeck = localStorage.getItem('azu_last_selected_deck') || decks[0];
-      selectEl.innerHTML = decks.map(d => `<option value="${d.replace(/"/g, '&quot;')}" ${d === lastUsedDeck ? 'selected' : ''}>📁 ${d}</option>`).join('')
-        + `<option value="__NEW_DECK__">➕ Tạo bộ thẻ / mục mới...</option>`;
-
-      if (newDeckWrap) newDeckWrap.classList.add('hidden');
-      if (newDeckInp) newDeckInp.value = '';
-
-      frontInp.value = text;
-      backInp.value = 'Đang dịch nghĩa...';
-      hideMobileSelectionBar();
-      modal.classList.remove('hidden');
-
-      // Tự động dịch nghĩa điền sẵn vào ô mặt sau
-      try {
-        const meaning = await window.azuSmartTranslateToVi(text);
-        backInp.value = meaning || '';
-      } catch (e) {
-        backInp.value = '';
-        backInp.placeholder = 'Nhập nghĩa tiếng Việt tại đây...';
-      }
-    };
-
-    window.confirmSaveQuickFlashcard = function() {
-      const front = (document.getElementById('azuPickerCardFront')?.value || '').trim();
-      const back = (document.getElementById('azuPickerCardBack')?.value || '').trim();
-      const selectVal = document.getElementById('azuPickerDeckSelect')?.value;
-      const newDeckName = (document.getElementById('azuPickerNewDeckName')?.value || '').trim();
-
-      if (!front) {
-        if (typeof showToast === 'function') showToast('Vui lòng nhập từ vựng!', 'error');
-        return;
-      }
-
-      let targetDeck = selectVal;
-      if (selectVal === '__NEW_DECK__') {
-        if (!newDeckName) {
-          if (typeof showToast === 'function') showToast('Vui lòng nhập tên bộ thẻ mới!', 'error');
-          return;
-        }
-        targetDeck = newDeckName;
-        // Lưu tên bộ thẻ mới vào danh sách
-        const savedDecks = JSON.parse(localStorage.getItem('azu_custom_decks') || '[]');
-        if (!savedDecks.includes(targetDeck)) {
-          savedDecks.push(targetDeck);
-          localStorage.setItem('azu_custom_decks', JSON.stringify(savedDecks));
-        }
-      }
-
-      const cards = JSON.parse(localStorage.getItem('azu_public_custom_cards') || '[]');
-      cards.unshift({
-        id: Date.now(),
-        front: front,
-        back: back || '(Chưa nhập nghĩa)',
-        deck: targetDeck,
-        category: targetDeck,
-        lang: /[\u4e00-\u9fa5]/.test(front) ? 'zh' : 'en',
-        createdAt: new Date().toISOString()
-      });
-
-      localStorage.setItem('azu_public_custom_cards', JSON.stringify(cards));
-      localStorage.setItem('azu_last_selected_deck', targetDeck);
-
-      // Làm mới giao diện tab Flashcard nếu web có hàm render sẵn
-      if (typeof renderCustomFlashcards === 'function') renderCustomFlashcards();
-      if (typeof loadFlashcards === 'function') loadFlashcards();
-
-      closeQuickDeckPicker();
-      if (typeof showToast === 'function') {
-        showToast(`Đã lưu "${front}" vào mục [${targetDeck}]!`);
-      }
-    };
-  
-  (function initUnifiedSelectionAndTranslate() {
+    (function initUnifiedSelectionAndTranslate() {
     let lastSelectedText = '';
 
     // Hàm dịch đa kênh (Chạy mượt trên cả iOS/Android 4G không bị chặn CORS)
@@ -8867,35 +8734,174 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
       }
     };
 
+    function getAvailableFlashcardDecks() {
+      const deckSet = new Set([
+        'Từ vựng Đọc hiểu (Mặc định)',
+        'HSK 1 - Từ vựng',
+        'HSK 2 - Từ vựng',
+        'HSK 3 - Từ vựng',
+        'Tiếng Anh C1 / TOEFL'
+      ]);
+
+      try {
+        const savedDecks = JSON.parse(localStorage.getItem('azu_custom_decks') || localStorage.getItem('azu_flashcard_decks') || '[]');
+        if (Array.isArray(savedDecks)) {
+          savedDecks.forEach(d => {
+            const name = typeof d === 'string' ? d : (d.name || d.title || d.deck);
+            if (name) deckSet.add(name.trim());
+          });
+        }
+      } catch (e) {}
+
+      try {
+        const existingCards = JSON.parse(localStorage.getItem('azu_public_custom_cards') || '[]');
+        if (Array.isArray(existingCards)) {
+          existingCards.forEach(c => {
+            const cat = c.deck || c.category || c.topic || c.folder;
+            if (cat) deckSet.add(cat.trim());
+          });
+        }
+      } catch (e) {}
+
+      return Array.from(deckSet);
+    }
+
+    window.toggleNewDeckInput = function(val) {
+      const wrap = document.getElementById('azuPickerNewDeckWrap');
+      if (!wrap) return;
+      if (val === '__NEW_DECK__') {
+        wrap.classList.remove('hidden');
+        document.getElementById('azuPickerNewDeckName')?.focus();
+      } else {
+        wrap.classList.add('hidden');
+      }
+    };
+
+    window.closeQuickDeckPicker = function() {
+      document.getElementById('azuQuickDeckPickerModal')?.classList.add('hidden');
+    };
+
     window.quickAddSelectedToFlashcard = async function() {
       const text = getCleanSelection() || lastSelectedText;
       if (!text) return;
-      if (typeof showToast === 'function') showToast('Đang dịch và lưu vào Flashcard...');
-      let meaning = '';
-      try {
-        meaning = await window.azuSmartTranslateToVi(text);
-      } catch (e) {}
 
-      if (typeof openAddCardModal === 'function') {
-        openAddCardModal();
-        setTimeout(() => {
-          const frontInp = document.getElementById('newCardFront') || document.getElementById('cardFrontInput');
-          const backInp = document.getElementById('newCardBack') || document.getElementById('cardBackInput');
-          if (frontInp) frontInp.value = text;
-          if (backInp && meaning) backInp.value = meaning;
-        }, 120);
-      } else {
-        const cards = JSON.parse(localStorage.getItem('azu_public_custom_cards') || '[]');
-        cards.unshift({
-          id: Date.now(),
-          front: text,
-          back: meaning || '(Chưa có nghĩa)',
-          lang: /[\u4e00-\u9fa5]/.test(text) ? 'zh' : 'en'
-        });
-        localStorage.setItem('azu_public_custom_cards', JSON.stringify(cards));
-        if (typeof showToast === 'function') showToast(`Đã lưu "${text}" vào Flashcard!`);
+      let modal = document.getElementById('azuQuickDeckPickerModal');
+      if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'azuQuickDeckPickerModal';
+        modal.className = 'hidden fixed inset-0 z-[2147483647] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4';
+        modal.innerHTML = `
+          <div class="w-full max-w-md bg-slate-900 border border-emerald-500/50 rounded-2xl p-5 shadow-2xl text-white space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+              <h3 class="text-sm font-extrabold text-emerald-400 flex items-center gap-2">
+                <i class="fa-solid fa-folder-plus"></i> Lưu vào Bộ Thẻ Flashcard
+              </h3>
+              <button type="button" onclick="closeQuickDeckPicker()" class="w-7 h-7 rounded-lg bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center">
+                <i class="fa-solid fa-xmark text-xs"></i>
+              </button>
+            </div>
+            <div class="space-y-2.5">
+              <div>
+                <label class="block text-[11px] font-bold text-slate-400 uppercase mb-1">Từ vựng / Câu đã chọn</label>
+                <input id="azuPickerCardFront" type="text" class="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-sm font-bold text-white focus:border-emerald-500 outline-none" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-400 uppercase mb-1">Nghĩa tiếng Việt (Tự động dịch)</label>
+                <input id="azuPickerCardBack" type="text" placeholder="Đang dịch nghĩa..." class="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-sm font-semibold text-emerald-300 focus:border-emerald-500 outline-none" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-400 uppercase mb-1">Chọn mục / Bộ thẻ muốn lưu</label>
+                <select id="azuPickerDeckSelect" onchange="toggleNewDeckInput(this.value)" class="w-full px-3 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-sm font-bold text-white focus:border-emerald-500 outline-none"></select>
+              </div>
+              <div id="azuPickerNewDeckWrap" class="hidden">
+                <input id="azuPickerNewDeckName" type="text" placeholder="Nhập tên bộ thẻ mới (VD: HSK 1 - Bài 5...)" class="w-full px-3 py-2 rounded-xl bg-slate-800 border border-indigo-500/60 text-sm text-white focus:border-indigo-400 outline-none" />
+              </div>
+            </div>
+            <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
+              <button type="button" onclick="closeQuickDeckPicker()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300">Hủy</button>
+              <button type="button" onclick="confirmSaveQuickFlashcard()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-extrabold text-white flex items-center gap-1.5">
+                <i class="fa-solid fa-check"></i> Lưu vào mục này
+              </button>
+            </div>
+          </div>
+        `;
+        document.body.appendChild(modal);
       }
+
+      const frontInp = document.getElementById('azuPickerCardFront');
+      const backInp = document.getElementById('azuPickerCardBack');
+      const selectEl = document.getElementById('azuPickerDeckSelect');
+      const newDeckWrap = document.getElementById('azuPickerNewDeckWrap');
+      const newDeckInp = document.getElementById('azuPickerNewDeckName');
+
+      const decks = getAvailableFlashcardDecks();
+      const lastUsedDeck = localStorage.getItem('azu_last_selected_deck') || decks[0];
+      selectEl.innerHTML = decks.map(d => `<option value="${d.replace(/"/g, '&quot;')}" ${d === lastUsedDeck ? 'selected' : ''}>📁 ${d}</option>`).join('')
+        + `<option value="__NEW_DECK__">➕ Tạo bộ thẻ / mục mới...</option>`;
+
+      if (newDeckWrap) newDeckWrap.classList.add('hidden');
+      if (newDeckInp) newDeckInp.value = '';
+
+      frontInp.value = text;
+      backInp.value = 'Đang dịch nghĩa...';
       hideMobileSelectionBar();
+      modal.classList.remove('hidden');
+
+      try {
+        const meaning = await window.azuSmartTranslateToVi(text);
+        backInp.value = meaning || '';
+      } catch (e) {
+        backInp.value = '';
+        backInp.placeholder = 'Nhập nghĩa tiếng Việt tại đây...';
+      }
+    };
+
+    window.confirmSaveQuickFlashcard = function() {
+      const front = (document.getElementById('azuPickerCardFront')?.value || '').trim();
+      const back = (document.getElementById('azuPickerCardBack')?.value || '').trim();
+      const selectVal = document.getElementById('azuPickerDeckSelect')?.value;
+      const newDeckName = (document.getElementById('azuPickerNewDeckName')?.value || '').trim();
+
+      if (!front) {
+        if (typeof showToast === 'function') showToast('Vui lòng nhập từ vựng!', 'error');
+        return;
+      }
+
+      let targetDeck = selectVal;
+      if (selectVal === '__NEW_DECK__') {
+        if (!newDeckName) {
+          if (typeof showToast === 'function') showToast('Vui lòng nhập tên bộ thẻ mới!', 'error');
+          return;
+        }
+        targetDeck = newDeckName;
+        const savedDecks = JSON.parse(localStorage.getItem('azu_custom_decks') || '[]');
+        if (!savedDecks.includes(targetDeck)) {
+          savedDecks.push(targetDeck);
+          localStorage.setItem('azu_custom_decks', JSON.stringify(savedDecks));
+        }
+      }
+
+      const cards = JSON.parse(localStorage.getItem('azu_public_custom_cards') || '[]');
+      cards.unshift({
+        id: Date.now(),
+        front: front,
+        back: back || '(Chưa nhập nghĩa)',
+        deck: targetDeck,
+        category: targetDeck,
+        lang: /[\u4e00-\u9fa5]/.test(front) ? 'zh' : 'en',
+        createdAt: new Date().toISOString()
+      });
+
+      localStorage.setItem('azu_public_custom_cards', JSON.stringify(cards));
+      localStorage.setItem('azu_last_selected_deck', targetDeck);
+
+      if (typeof renderCustomFlashcards === 'function') renderCustomFlashcards();
+      if (typeof loadFlashcards === 'function') loadFlashcards();
+
+      closeQuickDeckPicker();
+      if (typeof showToast === 'function') {
+        showToast(`Đã lưu "${front}" vào mục [${targetDeck}]!`);
+      }
     };
 
     // Bắt liên tục khi kéo con trỏ chọn chữ trên cả iPad/iPhone và PC
