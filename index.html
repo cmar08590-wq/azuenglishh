@@ -8734,36 +8734,28 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
       }
     };
 
+    // 1. Lấy danh sách đúng từ kho bộ thẻ thật của AZU (azu_flashcard_decks)
     function getAvailableFlashcardDecks() {
-      const deckSet = new Set([
-        'Từ vựng Đọc hiểu (Mặc định)',
-        'HSK 1 - Từ vựng',
-        'HSK 2 - Từ vựng',
-        'HSK 3 - Từ vựng',
-        'Tiếng Anh C1 / TOEFL'
-      ]);
-
+      const decks = [];
       try {
-        const savedDecks = JSON.parse(localStorage.getItem('azu_custom_decks') || localStorage.getItem('azu_flashcard_decks') || '[]');
-        if (Array.isArray(savedDecks)) {
-          savedDecks.forEach(d => {
-            const name = typeof d === 'string' ? d : (d.name || d.title || d.deck);
-            if (name) deckSet.add(name.trim());
+        const storedDecks = JSON.parse(localStorage.getItem('azu_flashcard_decks') || '[]');
+        if (Array.isArray(storedDecks)) {
+          storedDecks.forEach(d => {
+            if (d && d.name) {
+              decks.push({ id: d.id || ('deck_' + d.name), name: d.name.trim(), isPublicBox: false });
+            }
           });
         }
       } catch (e) {}
 
-      try {
-        const existingCards = JSON.parse(localStorage.getItem('azu_public_custom_cards') || '[]');
-        if (Array.isArray(existingCards)) {
-          existingCards.forEach(c => {
-            const cat = c.deck || c.category || c.topic || c.folder;
-            if (cat) deckSet.add(cat.trim());
-          });
-        }
-      } catch (e) {}
+      // Thêm tùy chọn lưu vào kho Từ vựng tự do chung (azu_public_custom_cards)
+      decks.push({
+        id: '__PUBLIC_CUSTOM__',
+        name: 'Kho Từ Vựng Tự Do (Thẻ ngoài bộ)',
+        isPublicBox: true
+      });
 
-      return Array.from(deckSet);
+      return decks;
     }
 
     window.toggleNewDeckInput = function(val) {
@@ -8810,11 +8802,11 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
                 <input id="azuPickerCardBack" type="text" placeholder="Đang dịch nghĩa..." class="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-sm font-semibold text-emerald-300 focus:border-emerald-500 outline-none" />
               </div>
               <div>
-                <label class="block text-[11px] font-bold text-slate-400 uppercase mb-1">Chọn mục / Bộ thẻ muốn lưu</label>
+                <label class="block text-[11px] font-bold text-slate-400 uppercase mb-1">Chọn Bộ Thẻ muốn lưu vào</label>
                 <select id="azuPickerDeckSelect" onchange="toggleNewDeckInput(this.value)" class="w-full px-3 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-sm font-bold text-white focus:border-emerald-500 outline-none"></select>
               </div>
               <div id="azuPickerNewDeckWrap" class="hidden">
-                <input id="azuPickerNewDeckName" type="text" placeholder="Nhập tên bộ thẻ mới (VD: HSK 1 - Bài 5...)" class="w-full px-3 py-2 rounded-xl bg-slate-800 border border-indigo-500/60 text-sm text-white focus:border-indigo-400 outline-none" />
+                <input id="azuPickerNewDeckName" type="text" placeholder="Nhập tên bộ thẻ mới (VD: Tiếng Trung HSK 2...)" class="w-full px-3 py-2 rounded-xl bg-slate-800 border border-indigo-500/60 text-sm text-white focus:border-indigo-400 outline-none" />
               </div>
             </div>
             <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
@@ -8835,9 +8827,11 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
       const newDeckInp = document.getElementById('azuPickerNewDeckName');
 
       const decks = getAvailableFlashcardDecks();
-      const lastUsedDeck = localStorage.getItem('azu_last_selected_deck') || decks[0];
-      selectEl.innerHTML = decks.map(d => `<option value="${d.replace(/"/g, '&quot;')}" ${d === lastUsedDeck ? 'selected' : ''}>📁 ${d}</option>`).join('')
-        + `<option value="__NEW_DECK__">➕ Tạo bộ thẻ / mục mới...</option>`;
+      const lastDeckId = localStorage.getItem('azu_last_selected_deck_id') || (decks[0]?.id || '');
+
+      selectEl.innerHTML = decks.map(d =>
+        `<option value="${d.id.replace(/"/g, '&quot;')}" ${d.id === lastDeckId ? 'selected' : ''}>📁 ${d.name}</option>`
+      ).join('') + `<option value="__NEW_DECK__">➕ Tạo bộ thẻ mới...</option>`;
 
       if (newDeckWrap) newDeckWrap.classList.add('hidden');
       if (newDeckInp) newDeckInp.value = '';
@@ -8856,51 +8850,77 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
       }
     };
 
+    // 2. Lưu đúng định dạng { id, word, meaning } vào bên trong azu_flashcard_decks hoặc azu_public_custom_cards
     window.confirmSaveQuickFlashcard = function() {
-      const front = (document.getElementById('azuPickerCardFront')?.value || '').trim();
-      const back = (document.getElementById('azuPickerCardBack')?.value || '').trim();
+      const word = (document.getElementById('azuPickerCardFront')?.value || '').trim();
+      const meaning = (document.getElementById('azuPickerCardBack')?.value || '').trim() || '(Chưa nhập nghĩa)';
       const selectVal = document.getElementById('azuPickerDeckSelect')?.value;
       const newDeckName = (document.getElementById('azuPickerNewDeckName')?.value || '').trim();
 
-      if (!front) {
+      if (!word) {
         if (typeof showToast === 'function') showToast('Vui lòng nhập từ vựng!', 'error');
         return;
       }
 
-      let targetDeck = selectVal;
-      if (selectVal === '__NEW_DECK__') {
-        if (!newDeckName) {
-          if (typeof showToast === 'function') showToast('Vui lòng nhập tên bộ thẻ mới!', 'error');
-          return;
+      const isChinese = /[\u4e00-\u9fa5]/.test(word);
+      const newCard = {
+        id: 'c_' + Date.now(),
+        word: word,
+        meaning: meaning
+      };
+
+      let targetLabel = '';
+
+      if (selectVal === '__PUBLIC_CUSTOM__') {
+        // Lưu vào Kho Từ Vựng Tự Do (azu_public_custom_cards)
+        const pubCards = JSON.parse(localStorage.getItem('azu_public_custom_cards') || '[]');
+        pubCards.unshift(newCard);
+        localStorage.setItem('azu_public_custom_cards', JSON.stringify(pubCards));
+        localStorage.setItem('azu_last_selected_deck_id', '__PUBLIC_CUSTOM__');
+        targetLabel = 'Kho Từ Vựng Tự Do';
+      } else {
+        // Lưu trực tiếp vào mảng cards[] của bộ thẻ trong azu_flashcard_decks
+        const allDecks = JSON.parse(localStorage.getItem('azu_flashcard_decks') || '[]');
+        let targetDeckObj = null;
+
+        if (selectVal === '__NEW_DECK__') {
+          if (!newDeckName) {
+            if (typeof showToast === 'function') showToast('Vui lòng nhập tên bộ thẻ mới!', 'error');
+            return;
+          }
+          targetDeckObj = {
+            id: 'deck_' + Date.now(),
+            icon: isChinese ? 'CN' : 'GB',
+            lang: isChinese ? 'zh' : 'en',
+            name: newDeckName,
+            cards: [newCard]
+          };
+          allDecks.push(targetDeckObj);
+        } else {
+          targetDeckObj = allDecks.find(d => d.id === selectVal);
+          if (targetDeckObj) {
+            if (!Array.isArray(targetDeckObj.cards)) targetDeckObj.cards = [];
+            targetDeckObj.cards.unshift(newCard);
+          }
         }
-        targetDeck = newDeckName;
-        const savedDecks = JSON.parse(localStorage.getItem('azu_custom_decks') || '[]');
-        if (!savedDecks.includes(targetDeck)) {
-          savedDecks.push(targetDeck);
-          localStorage.setItem('azu_custom_decks', JSON.stringify(savedDecks));
+
+        if (targetDeckObj) {
+          localStorage.setItem('azu_flashcard_decks', JSON.stringify(allDecks));
+          localStorage.setItem('azu_last_selected_deck_id', targetDeckObj.id);
+          targetLabel = targetDeckObj.name;
         }
       }
 
-      const cards = JSON.parse(localStorage.getItem('azu_public_custom_cards') || '[]');
-      cards.unshift({
-        id: Date.now(),
-        front: front,
-        back: back || '(Chưa nhập nghĩa)',
-        deck: targetDeck,
-        category: targetDeck,
-        lang: /[\u4e00-\u9fa5]/.test(front) ? 'zh' : 'en',
-        createdAt: new Date().toISOString()
+      // Gọi các hàm vẽ lại giao diện tab Flashcard
+      ['renderFlashcardDecks', 'renderCustomFlashcards', 'loadFlashcards', 'initFlashcards'].forEach(fn => {
+        if (typeof window[fn] === 'function') {
+          try { window[fn](); } catch (e) {}
+        }
       });
-
-      localStorage.setItem('azu_public_custom_cards', JSON.stringify(cards));
-      localStorage.setItem('azu_last_selected_deck', targetDeck);
-
-      if (typeof renderCustomFlashcards === 'function') renderCustomFlashcards();
-      if (typeof loadFlashcards === 'function') loadFlashcards();
 
       closeQuickDeckPicker();
       if (typeof showToast === 'function') {
-        showToast(`Đã lưu "${front}" vào mục [${targetDeck}]!`);
+        showToast(`Đã lưu "${word}" vào [${targetLabel}]!`);
       }
     };
 
