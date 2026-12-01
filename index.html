@@ -8305,6 +8305,31 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
       piano: 'https://open.spotify.com/embed/playlist/37i9dQZF1DX4sWSpwq3LiO?utm_source=generator&theme=0'
     };
 
+    function buildMusicEmbedFromUrl(rawUrl) {
+  const url = (rawUrl || '').trim();
+  if (!url) return null;
+
+  // 1. NhacCuaTui Playlist (VD: .../playlist/ten.AbCd123.html hoặc .../l/AbCd123)
+  const nctList = url.match(/nhaccuatui\.com\/(?:playlist\/[^\/]+\.|l\/|lh\/(?:auto|normal)\/)([a-zA-Z0-9]+)/i);
+  if (nctList && nctList[1]) {
+    return { url: `https://www.nhaccuatui.com/lh/auto/${nctList[1]}`, height: '360' };
+  }
+
+  // 2. NhacCuaTui Bài hát lẻ (VD: .../bai-hat/ten.AbCd123.html)
+  const nctSong = url.match(/nhaccuatui\.com\/(?:bai-hat\/[^\/]+\.|m\/|mh\/(?:auto|normal)\/)([a-zA-Z0-9]+)/i);
+  if (nctSong && nctSong[1]) {
+    return { url: `https://www.nhaccuatui.com/mh/auto/${nctSong[1]}`, height: '220' };
+  }
+
+  // 3. Spotify Playlist / Album / Track
+  const spMatch = url.match(/open\.spotify\.com\/(?:intl-[a-z]+\/)?(playlist|album|track)\/([a-zA-Z0-9]+)/i);
+  if (spMatch) {
+    return { url: `https://open.spotify.com/embed/${spMatch[1]}/${spMatch[2]}?utm_source=generator&theme=0`, height: '352' };
+  }
+
+  return null;
+}
+    
     let isBgPlaying = false;
     let synthTimer = null;
     let audioCtx = null;
@@ -8418,6 +8443,7 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
       const iframe = document.getElementById('azuSpotifyIframe');
       if (iframe && SPOTIFY_PRESETS[key]) {
         iframe.src = SPOTIFY_PRESETS[key];
+        iframe.style.height = '352px';
         localStorage.setItem('azu_spotify_embed_url', SPOTIFY_PRESETS[key]);
       }
     };
@@ -8425,27 +8451,35 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
     window.applyCustomSpotifyUrl = function() {
       const raw = (document.getElementById('azuCustomSpotifyInput')?.value || '').trim();
       if (!raw) return;
-      // Chuyển link https://open.spotify.com/playlist/xyz -> https://open.spotify.com/embed/playlist/xyz
-      const embedUrl = raw.includes('/embed/')
-        ? raw
-        : raw.replace('open.spotify.com/', 'open.spotify.com/embed/');
+
+      const parsed = buildMusicEmbedFromUrl(raw);
       const iframe = document.getElementById('azuSpotifyIframe');
-      if (iframe) {
-        iframe.src = embedUrl;
-        localStorage.setItem('azu_spotify_embed_url', embedUrl);
-        if (typeof showToast === 'function') showToast('Đã cập nhật Playlist Spotify của bạn!');
+      if (!iframe) return;
+
+      if (parsed) {
+        iframe.src = parsed.url;
+        iframe.style.height = `${parsed.height}px`;
+        localStorage.setItem('azu_spotify_embed_url', parsed.url);
+        localStorage.setItem('azu_spotify_embed_height', parsed.height);
+        const providerName = parsed.url.includes('nhaccuatui.com') ? 'NhacCuaTui' : 'Spotify';
+        if (typeof showToast === 'function') showToast(`Đã tải Playlist từ ${providerName}!`);
+      } else {
+        if (typeof showToast === 'function') showToast('Link không hợp lệ! Hãy dán link playlist NhacCuaTui hoặc Spotify.', 'error');
       }
     };
 
-    // Khôi phục link Spotify đã lưu
+    // Khôi phục link Playlist đã lưu
     const savedSpotify = localStorage.getItem('azu_spotify_embed_url');
+    const savedHeight = localStorage.getItem('azu_spotify_embed_height');
     if (savedSpotify) {
       const iframe = document.getElementById('azuSpotifyIframe');
-      if (iframe) iframe.src = savedSpotify;
+      if (iframe) {
+        iframe.src = savedSpotify;
+        if (savedHeight) iframe.style.height = `${savedHeight}px`;
+      }
     }
 
     injectMusicHeaderBtn();
-  })();
 </script>
 <!-- ========================================================= -->
 <!-- THANH BÔI ĐEN HỢP NHẤT (ĐỌC + DỊCH + FLASHCARD) - 3 API   -->
@@ -8648,17 +8682,39 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
 
     // Bắt liên tục khi kéo con trỏ chọn chữ trên cả iPad/iPhone và PC
     setInterval(() => {
-      const text = getCleanSelection();
       const bar = document.getElementById('azuMobileSelectionBar');
-      if (text && text.length > 0) {
-        if (bar && bar.classList.contains('hidden')) {
-          updateSelectionBarPosition();
-        } else if (text !== lastSelectedText) {
+      if (!bar) return;
+
+      // Kiểm tra xem Modal xem tài liệu / sách có đang mở không (nếu đã đóng thì ẩn luôn thanh chọn chữ)
+      const previewModal = document.getElementById('previewModal');
+      const isDocOpen = previewModal && !previewModal.classList.contains('hidden');
+
+      const text = getCleanSelection();
+      if (isDocOpen && text && text.length > 0) {
+        if (bar.classList.contains('hidden') || text !== lastSelectedText) {
           updateSelectionBarPosition();
         }
+      } else {
+        lastSelectedText = '';
+        if (!bar.classList.contains('hidden')) {
+          hideMobileSelectionBar();
+        }
       }
-    }, 300);
-  })();
+    }, 250);
+
+    // Ẩn ngay lập tức khi bấm ra ngoài hoặc bấm nút đóng Modal
+    document.addEventListener('click', (e) => {
+      if (e.target.closest('#azuMobileSelectionBar') || e.target.closest('#azuQuickTranslatePopup')) return;
+      setTimeout(() => {
+        const previewModal = document.getElementById('previewModal');
+        const isDocOpen = previewModal && !previewModal.classList.contains('hidden');
+        if (!isDocOpen || !getCleanSelection()) {
+          lastSelectedText = '';
+          hideMobileSelectionBar();
+          document.getElementById('azuQuickTranslatePopup')?.classList.add('hidden');
+        }
+      }, 50);
+    });
 </script>
   <!-- ========================================================= -->
 <!-- TỐI ƯU GIAO DIỆN & TRẢI NGHIỆM MOBILE TOÀN DIỆN           -->
