@@ -8306,29 +8306,29 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
     };
 
     function buildMusicEmbedFromUrl(rawUrl) {
-  const url = (rawUrl || '').trim();
-  if (!url) return null;
+      const url = (rawUrl || '').trim();
+      if (!url) return null;
 
-  // 1. NhacCuaTui Playlist (VD: .../playlist/ten.AbCd123.html hoặc .../l/AbCd123)
-  const nctList = url.match(/nhaccuatui\.com\/(?:playlist\/[^\/]+\.|l\/|lh\/(?:auto|normal)\/)([a-zA-Z0-9]+)/i);
-  if (nctList && nctList[1]) {
-    return { url: `https://www.nhaccuatui.com/lh/auto/${nctList[1]}`, height: '360' };
-  }
+      // 1. NhacCuaTui Playlist (Hỗ trợ cả /playlist/bF3YwOMEfdpC, /playlist/ten.ID.html, /l/ID, /lh/auto/ID)
+      const nctList = url.match(/nhaccuatui\.com\/(?:playlist\/(?:[^\/?#]+\.)?|l\/|lh\/(?:auto|normal)\/)([a-zA-Z0-9]+)/i);
+      if (nctList && nctList[1]) {
+        return { url: `https://www.nhaccuatui.com/lh/auto/${nctList[1]}`, height: '360' };
+      }
 
-  // 2. NhacCuaTui Bài hát lẻ (VD: .../bai-hat/ten.AbCd123.html)
-  const nctSong = url.match(/nhaccuatui\.com\/(?:bai-hat\/[^\/]+\.|m\/|mh\/(?:auto|normal)\/)([a-zA-Z0-9]+)/i);
-  if (nctSong && nctSong[1]) {
-    return { url: `https://www.nhaccuatui.com/mh/auto/${nctSong[1]}`, height: '220' };
-  }
+      // 2. NhacCuaTui Bài hát lẻ (Hỗ trợ cả /song/ID, /bai-hat/ten.ID.html, /m/ID)
+      const nctSong = url.match(/nhaccuatui\.com\/(?:song\/|bai-hat\/(?:[^\/?#]+\.)?|m\/|mh\/(?:auto|normal)\/)([a-zA-Z0-9]+)/i);
+      if (nctSong && nctSong[1]) {
+        return { url: `https://www.nhaccuatui.com/mh/auto/${nctSong[1]}`, height: '220' };
+      }
 
-  // 3. Spotify Playlist / Album / Track
-  const spMatch = url.match(/open\.spotify\.com\/(?:intl-[a-z]+\/)?(playlist|album|track)\/([a-zA-Z0-9]+)/i);
-  if (spMatch) {
-    return { url: `https://open.spotify.com/embed/${spMatch[1]}/${spMatch[2]}?utm_source=generator&theme=0`, height: '352' };
-  }
+      // 3. Spotify Playlist / Album / Track
+      const spMatch = url.match(/open\.spotify\.com\/(?:intl-[a-z]+\/)?(playlist|album|track)\/([a-zA-Z0-9]+)/i);
+      if (spMatch) {
+        return { url: `https://open.spotify.com/embed/${spMatch[1]}/${spMatch[2]}?utm_source=generator&theme=0`, height: '352' };
+      }
 
-  return null;
-}
+      return null;
+    }
     
     let isBgPlaying = false;
     let synthTimer = null;
