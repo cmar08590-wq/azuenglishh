@@ -137,6 +137,26 @@
   user-select: text !important;
   -webkit-touch-callout: default !important;
 }
+    /* Thu gọn trình phát NhacCuaTui giống widget Spotify */
+#azuSpotifyWrap {
+  position: relative;
+  overflow: hidden;
+  border-radius: 16px;
+}
+
+#azuSpotifyWrap.nct-compact-mode {
+  height: 350px !important;
+  background: #121212;
+}
+
+#azuSpotifyWrap.nct-compact-mode iframe {
+  position: absolute !important;
+  top: -72px !important;      /* Ẩn thanh tìm kiếm & nút Đăng nhập phía trên */
+  left: -235px !important;    /* Ẩn thanh menu Khám Phá / Dành Cho Bạn bên trái */
+  width: calc(100% + 235px) !important;
+  height: 430px !important;
+  border: 0 !important;
+}
     
   </style>
   <link rel="preconnect" href="https://fonts.googleapis.com">
