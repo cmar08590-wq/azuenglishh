@@ -4611,14 +4611,20 @@ if (typeof switchDocNotePage === 'function') switchDocNotePage(currentPdfPage);
 
         currentPageExtractedText = extractedText;
 
-        // Hiển thị khung văn bản sạch đẹp để bôi đen dịch & lưu Flashcard
+        // Hiển thị khung văn bản sạch đẹp nằm ngay BÊN DƯỚI trang PDF (giống bên Sách bổ trợ)
         let ocrResultBox = document.getElementById('azuPdfOcrResultBox');
         if (!ocrResultBox) {
           ocrResultBox = document.createElement('div');
           ocrResultBox.id = 'azuPdfOcrResultBox';
-          ocrResultBox.className = 'w-full max-w-4xl mx-auto mt-4 mb-6 p-4 rounded-2xl bg-slate-900/95 border border-emerald-500/40 text-slate-100 shadow-xl';
-          previewBody.appendChild(ocrResultBox);
+          ocrResultBox.className = 'w-full basis-full shrink-0 max-w-4xl mx-auto mt-4 mb-6 p-4 rounded-2xl bg-slate-900/95 border border-emerald-500/40 text-slate-100 shadow-xl';
         }
+
+        // Đảm bảo previewBody cho phép xuống dòng hoặc chèn khung OCR ngay sau vùng chứa trang PDF
+        if (getComputedStyle(previewBody).display.includes('flex')) {
+          previewBody.style.flexWrap = 'wrap';
+          previewBody.style.alignContent = 'flex-start';
+        }
+        previewBody.appendChild(ocrResultBox);
 
         const safeDisplayText = extractedText
           .replace(/&/g, '&amp;')
