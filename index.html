@@ -4539,7 +4539,7 @@ if (typeof switchDocNotePage === 'function') switchDocNotePage(currentPdfPage);
       renderPdfPage(currentPdfPage);
     }
 
- // --- NHẬN DIỆN CHỮ TRỰC TIẾP TRÊN TRANG PDF ẢNH (TESSERACT OCR) ---
+ // --- TRÍCH XUẤT CHỮ THÔNG MINH (ƯU TIÊN TEXT GỐC PDF.JS -> DỰ PHÒNG TESSERACT OCR 2.5X) ---
     async function runPageOcr() {
       if (!pdfDocInstance) return showToast('Chỉ dùng cho file PDF!', 'error');
       const previewBody = document.getElementById('previewBody');
@@ -4547,65 +4547,71 @@ if (typeof switchDocNotePage === 'function') switchDocNotePage(currentPdfPage);
       const textLayerDiv = previewBody.querySelector('.textLayer');
       const btn = document.getElementById('btnPageOcr');
 
-      if (!canvas || !textLayerDiv) return showToast('Không tìm thấy trang PDF!', 'error');
+      if (!canvas) return showToast('Không tìm thấy trang PDF!', 'error');
 
       btn.disabled = true;
       btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang quét...';
 
       try {
-        if (typeof Tesseract === 'undefined') {
-          await new Promise((resolve, reject) => {
-            const s = document.createElement('script');
-            s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
-            s.onload = resolve;
-            s.onerror = () => reject(new Error('Không tải được thư viện OCR'));
-            document.head.appendChild(s);
-          });
+        const pageNum = parseInt(document.getElementById('pdfPageInput')?.value || '1', 10) || 1;
+        const page = await pdfDocInstance.getPage(pageNum);
+
+        // BƯỚC 1: Thử lấy văn bản gốc trực tiếp từ PDF (chính xác 100% nếu không phải ảnh scan)
+        const textContent = await page.getTextContent();
+        const nativeLines = [];
+        let currentLine = '';
+        let lastY = null;
+
+        (textContent.items || []).forEach(item => {
+          const str = (item.str || '').trim();
+          if (!str) return;
+          const y = item.transform ? item.transform[5] : null;
+          if (lastY !== null && y !== null && Math.abs(y - lastY) > 6) {
+            if (currentLine.trim()) nativeLines.push(currentLine.trim());
+            currentLine = str;
+          } else {
+            currentLine += (currentLine ? '  ' : '') + str;
+          }
+          if (y !== null) lastY = y;
+        });
+        if (currentLine.trim()) nativeLines.push(currentLine.trim());
+
+        let extractedText = nativeLines.join('\n').trim();
+        let sourceLabel = 'Văn bản gốc từ PDF (Chuẩn 100%)';
+
+        // BƯỚC 2: Nếu PDF là file ảnh scan (không có text gốc) -> Render nét cao 2.5x rồi chạy Tesseract OCR
+        if (extractedText.replace(/\s+/g, '').length < 15) {
+          if (typeof Tesseract === 'undefined') {
+            await new Promise((resolve, reject) => {
+              const s = document.createElement('script');
+              s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+              s.onload = resolve;
+              s.onerror = () => reject(new Error('Không tải được thư viện OCR'));
+              document.head.appendChild(s);
+            });
+          }
+
+          showToast('File ảnh scan — Đang quét OCR độ nét cao (3-6 giây)...');
+          const hiResViewport = page.getViewport({ scale: 2.5 });
+          const tempCanvas = document.createElement('canvas');
+          tempCanvas.width = hiResViewport.width;
+          tempCanvas.height = hiResViewport.height;
+          await page.render({ canvasContext: tempCanvas.getContext('2d'), viewport: hiResViewport }).promise;
+
+          const ocrLang = (typeof currentLanguage !== 'undefined' && currentLanguage === 'zh') ? 'chi_sim+eng' : 'eng';
+          const result = await Tesseract.recognize(tempCanvas, ocrLang);
+          extractedText = (result.data.text || '').trim();
+          sourceLabel = 'Văn bản nhận diện OCR (Độ nét cao)';
         }
 
-        showToast('Đang nhận diện chữ trên trang này (3-6 giây)...');
-        const ocrLang = (typeof currentLanguage !== 'undefined' && currentLanguage === 'zh') ? 'chi_sim+eng' : 'eng';
-        const result = await Tesseract.recognize(canvas, ocrLang);
-
-        const words = result.data.words || [];
-        const fullText = (result.data.text || '').trim();
-        if (words.length === 0 && !fullText) {
-          showToast('Không nhận diện được chữ nào trên trang này!', 'error');
+        if (!extractedText) {
+          showToast('Không tìm thấy chữ nào trên trang này!', 'error');
           return;
         }
 
-        // 1. Kích hoạt lớp chữ phủ đúng tỷ lệ hiển thị lên mặt trang PDF
-        const scaleX = canvas.clientWidth / (canvas.width || 1);
-        const scaleY = canvas.clientHeight / (canvas.height || 1);
+        currentPageExtractedText = extractedText;
 
-        textLayerDiv.innerHTML = '';
-        textLayerDiv.style.pointerEvents = 'auto';
-        textLayerDiv.style.zIndex = '20';
-        textLayerDiv.style.width = `${canvas.clientWidth}px`;
-        textLayerDiv.style.height = `${canvas.clientHeight}px`;
-
-        words.forEach(w => {
-          const cleanWord = (w.text || '').trim();
-          if (!cleanWord) return;
-
-          const span = document.createElement('span');
-          span.textContent = cleanWord + ' ';
-          span.style.position = 'absolute';
-          span.style.left = `${w.bbox.x0 * scaleX}px`;
-          span.style.top = `${w.bbox.y0 * scaleY}px`;
-          span.style.width = `${(w.bbox.x1 - w.bbox.x0) * scaleX}px`;
-          span.style.height = `${(w.bbox.y1 - w.bbox.y0) * scaleY}px`;
-          span.style.fontSize = `${Math.max(10, (w.bbox.y1 - w.bbox.y0) * scaleY * 0.85)}px`;
-          span.style.color = 'transparent';
-          span.style.cursor = 'text';
-          span.style.userSelect = 'text';
-          span.style.webkitUserSelect = 'text';
-          textLayerDiv.appendChild(span);
-        });
-
-        currentPageExtractedText = fullText || words.map(w => w.text).join(' ');
-
-        // 2. Hiển thị khung văn bản đã quét rõ ràng ngay bên dưới để dễ bôi đen dịch / lưu Flashcard
+        // Hiển thị khung văn bản sạch đẹp để bôi đen dịch & lưu Flashcard
         let ocrResultBox = document.getElementById('azuPdfOcrResultBox');
         if (!ocrResultBox) {
           ocrResultBox = document.createElement('div');
@@ -4614,7 +4620,7 @@ if (typeof switchDocNotePage === 'function') switchDocNotePage(currentPdfPage);
           previewBody.appendChild(ocrResultBox);
         }
 
-        const safeDisplayText = currentPageExtractedText
+        const safeDisplayText = extractedText
           .replace(/&/g, '&amp;')
           .replace(/</g, '&lt;')
           .replace(/>/g, '&gt;')
@@ -4623,17 +4629,17 @@ if (typeof switchDocNotePage === 'function') switchDocNotePage(currentPdfPage);
         ocrResultBox.innerHTML = `
           <div class="flex items-center justify-between border-b border-slate-800 pb-2.5 mb-3">
             <span class="text-xs font-extrabold text-emerald-400 flex items-center gap-2">
-              <i class="fa-solid fa-file-lines"></i> Văn bản đã quét (${words.length} từ) — Bôi đen từ bất kỳ để Dịch / Lưu Flashcard
+              <i class="fa-solid fa-file-lines"></i> ${sourceLabel} — Bôi đen từ bất kỳ để Dịch / Lưu Flashcard
             </span>
             <button type="button" onclick="document.getElementById('azuPdfOcrResultBox')?.remove()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-slate-300">
               Đóng
             </button>
           </div>
-          <div class="text-sm sm:text-base leading-relaxed select-text whitespace-pre-wrap font-medium text-slate-100 max-h-72 overflow-y-auto pr-1">${safeDisplayText}</div>
+          <div class="text-sm sm:text-base leading-relaxed select-text whitespace-pre-wrap font-medium text-slate-100 max-h-80 overflow-y-auto pr-1">${safeDisplayText}</div>
         `;
         ocrResultBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 
-        showToast(`Đã quét xong ${words.length} từ! Bạn có thể bôi đen trực tiếp trên PDF hoặc khung bên dưới.`);
+        showToast('Đã trích xuất xong nội dung trang!');
       } catch (err) {
         showToast('Lỗi quét chữ: ' + err.message, 'error');
       } finally {
@@ -9371,7 +9377,7 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
       renderPage(state.pageNum);
     };
 
-    // Chạy OCR cho trang sách scan hiện tại (hỗ trợ cả Tiếng Anh + Tiếng Trung Giản Thể)
+    // Trích xuất chữ thông minh cho Sách bổ trợ (Ưu tiên Text gốc PDF.js -> Dự phòng OCR độ nét cao 2.5x)
     window.azuRunOcrOnCurrentPage = async function() {
       const canvas = document.getElementById('azuDrivePdfCanvas');
       const btn = document.getElementById('azuDriveOcrBtn');
@@ -9380,16 +9386,73 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
       if (!canvas) return;
 
       btn.disabled = true;
-      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang quét OCR...';
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang quét...';
       box.classList.remove('hidden');
-      out.textContent = 'Đang nhận diện mặt chữ (Tiếng Anh & Tiếng Trung), vui lòng đợi vài giây...';
+      out.textContent = 'Đang trích xuất nội dung trang sách...';
 
       try {
-        await ensureTesseractLoaded();
-        const lang = /HSK|Trung|中文|汉语/i.test(state.docTitle) ? 'chi_sim+eng' : 'eng+chi_sim';
-        const result = await Tesseract.recognize(canvas, lang);
-        const text = (result && result.data && result.data.text) ? result.data.text.trim() : '';
-        out.textContent = text || 'Không nhận diện được chữ trên trang này.';
+        // Tự động nhận diện biến PDF và số trang hiện tại của trình đọc Sách Drive
+        const activePdf = (typeof state !== 'undefined' && (state.pdfDoc || state.pdf))
+          || window.azuDrivePdfDoc
+          || (typeof pdfDoc !== 'undefined' ? pdfDoc : null);
+
+        const activePageNum = parseInt(
+          (typeof state !== 'undefined' && (state.pageNum || state.currentPage))
+          || document.getElementById('azuDrivePageInput')?.value
+          || document.getElementById('azuDrivePageNum')?.textContent
+          || '1',
+          10
+        ) || 1;
+
+        let extractedText = '';
+        let pageObj = null;
+
+        // BƯỚC 1: Lấy văn bản gốc trực tiếp từ PDF.js (Chính xác 100%, không lỗi chữ)
+        if (activePdf && typeof activePdf.getPage === 'function') {
+          pageObj = await activePdf.getPage(activePageNum);
+          const textContent = await pageObj.getTextContent();
+          const nativeLines = [];
+          let currentLine = '';
+          let lastY = null;
+
+          (textContent.items || []).forEach(item => {
+            const str = (item.str || '').trim();
+            if (!str) return;
+            const y = item.transform ? item.transform[5] : null;
+            if (lastY !== null && y !== null && Math.abs(y - lastY) > 6) {
+              if (currentLine.trim()) nativeLines.push(currentLine.trim());
+              currentLine = str;
+            } else {
+              currentLine += (currentLine ? '  ' : '') + str;
+            }
+            if (y !== null) lastY = y;
+          });
+          if (currentLine.trim()) nativeLines.push(currentLine.trim());
+          extractedText = nativeLines.join('\n').trim();
+        }
+
+        // BƯỚC 2: Nếu sách là file ảnh scan (không có text gốc) -> Render nét cao 2.5x rồi chạy Tesseract OCR
+        if (extractedText.replace(/\s+/g, '').length < 15) {
+          out.textContent = 'Sách dạng ảnh scan — Đang quét OCR độ nét cao (3-6 giây)...';
+          await ensureTesseractLoaded();
+
+          let ocrTargetCanvas = canvas;
+          if (pageObj) {
+            const hiResViewport = pageObj.getViewport({ scale: 2.5 });
+            const tempCanvas = document.createElement('canvas');
+            tempCanvas.width = hiResViewport.width;
+            tempCanvas.height = hiResViewport.height;
+            await pageObj.render({ canvasContext: tempCanvas.getContext('2d'), viewport: hiResViewport }).promise;
+            ocrTargetCanvas = tempCanvas;
+          }
+
+          const titleStr = (typeof state !== 'undefined' && state.docTitle) ? state.docTitle : '';
+          const lang = /HSK|Trung|中文|汉语/i.test(titleStr) ? 'chi_sim+eng' : 'eng+chi_sim';
+          const result = await Tesseract.recognize(ocrTargetCanvas, lang);
+          extractedText = (result && result.data && result.data.text) ? result.data.text.trim() : '';
+        }
+
+        out.textContent = extractedText || 'Không nhận diện được chữ trên trang này.';
         box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       } catch (err) {
         out.textContent = 'Lỗi quét OCR: ' + err.message;
