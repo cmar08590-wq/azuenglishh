@@ -8790,6 +8790,11 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
       if (!modal) {
         modal = document.createElement('div');
         modal.id = 'azuQuickDeckPickerModal';
+        document.body.appendChild(modal);
+      }
+
+      // Luôn đảm bảo modal có đủ giao diện mới nhất (bao gồm cả ô Pinyin)
+      if (!document.getElementById('azuPickerPinyinWrap')) {
         modal.className = 'hidden fixed inset-0 z-[2147483647] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4';
         modal.innerHTML = `
           <div class="w-full max-w-md bg-slate-900 border border-emerald-500/50 rounded-2xl p-5 shadow-2xl text-white space-y-4">
@@ -8819,7 +8824,7 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
                 <select id="azuPickerDeckSelect" onchange="toggleNewDeckInput(this.value)" class="w-full px-3 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-sm font-bold text-white focus:border-emerald-500 outline-none"></select>
               </div>
               <div id="azuPickerNewDeckWrap" class="hidden">
-                <input id="azuPickerNewDeckName" type="text" placeholder="Nhập tên bộ thẻ mới (VD: Tiếng Trung HSK 2...)" class="w-full px-3 py-2 rounded-xl bg-slate-800 border border-indigo-500/60 text-sm text-white focus:border-indigo-400 outline-none" />
+                <input id="azuPickerNewDeckName" type="text" placeholder="Nhập tên bộ thẻ mới (VD: Tiếng Trung HSK 3...)" class="w-full px-3 py-2 rounded-xl bg-slate-800 border border-indigo-500/60 text-sm text-white focus:border-indigo-400 outline-none" />
               </div>
             </div>
             <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
@@ -8830,7 +8835,6 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
             </div>
           </div>
         `;
-        document.body.appendChild(modal);
       }
 
       const frontInp = document.getElementById('azuPickerCardFront');
@@ -8858,11 +8862,11 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
       backInp.value = 'Đang dịch nghĩa...';
 
       if (isChinese) {
-        pinyinWrap.classList.remove('hidden');
-        pinyinInp.value = 'Đang lấy Pinyin...';
+        pinyinWrap?.classList.remove('hidden');
+        if (pinyinInp) pinyinInp.value = 'Đang lấy Pinyin...';
       } else {
-        pinyinWrap.classList.add('hidden');
-        pinyinInp.value = '';
+        pinyinWrap?.classList.add('hidden');
+        if (pinyinInp) pinyinInp.value = '';
       }
 
       hideMobileSelectionBar();
@@ -8893,8 +8897,8 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
       }
     };
 
-    // 2. Lưu vĩnh viễn vào biến RAM + localStorage + gọi hàm lưu chuẩn của ứng dụng
-    window.confirmSaveQuickFlashcard = function() {
+    // 2. Lưu vĩnh viễn vào biến RAM + localStorage + Đẩy thẳng lên Cloud (saveDataToCloud)
+    window.confirmSaveQuickFlashcard = async function() {
       const word = (document.getElementById('azuPickerCardFront')?.value || '').trim();
       const pinyin = (document.getElementById('azuPickerCardPinyin')?.value || '').trim();
       const meaning = (document.getElementById('azuPickerCardBack')?.value || '').trim() || '(Chưa nhập nghĩa)';
@@ -8916,14 +8920,10 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
         newCard.pinyin = pinyin;
       }
 
-      // Đọc mới nhất từ localStorage hợp nhất với RAM để không bao giờ mất dữ liệu cũ
-      let latestDecks = [];
-      try {
-        latestDecks = JSON.parse(localStorage.getItem('azu_flashcard_decks') || '[]');
-      } catch (e) {}
-      if ((!Array.isArray(latestDecks) || latestDecks.length === 0) && typeof flashcardDecks !== 'undefined') {
-        latestDecks = flashcardDecks;
-      }
+      // Đọc danh sách mới nhất từ RAM hoặc localStorage
+      let latestDecks = (typeof flashcardDecks !== 'undefined' && Array.isArray(flashcardDecks) && flashcardDecks.length > 0)
+        ? flashcardDecks
+        : JSON.parse(localStorage.getItem('azu_flashcard_decks') || '[]');
 
       let targetDeckObj = null;
 
@@ -8960,21 +8960,30 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
       localStorage.setItem('azu_flashcard_decks', JSON.stringify(latestDecks));
       localStorage.setItem('azu_last_selected_deck_id', targetDeckObj.id);
 
-      // Kích hoạt toàn bộ cơ chế lưu trữ & đồng bộ đám mây (nếu có) của app
-      if (typeof saveDecks === 'function') saveDecks();
-      if (typeof saveFlashcardDecks === 'function') saveFlashcardDecks();
-      if (typeof triggerAutoSync === 'function') triggerAutoSync();
+      // Cập nhật lại giao diện tab Flashcard ngay lập tức
       if (typeof renderDecks === 'function') renderDecks();
-      if (typeof activeDeckId !== 'undefined' && activeDeckId === targetDeckObj.id && typeof openDeck === 'function') {
-        openDeck(targetDeckObj.id);
+      if (typeof activeDeckId !== 'undefined' && activeDeckId === targetDeckObj.id && typeof renderFlashcard === 'function') {
+        renderFlashcard();
       }
 
       closeQuickDeckPicker();
       if (typeof showToast === 'function') {
         showToast(`Đã lưu "${word}" vào [${targetDeckObj.name}]!`);
       }
-    };
 
+      // Đẩy ngay lên tài khoản đám mây để lần sau mở web không bị dữ liệu cũ ghi đè
+      try {
+        if (typeof saveDataToCloud === 'function') {
+          const uid = (typeof currentUser !== 'undefined' && currentUser?.uid)
+            || (typeof userData !== 'undefined' && (userData?.uid || userData?.id))
+            || localStorage.getItem('azu_user_id');
+          await saveDataToCloud(uid);
+        }
+      } catch (err) {
+        console.warn('Lỗi đồng bộ Flashcard lên mây:', err);
+      }
+    };
+      
     // Bắt liên tục khi kéo con trỏ chọn chữ trên cả iPad/iPhone và PC
     setInterval(() => {
       const bar = document.getElementById('azuMobileSelectionBar');
