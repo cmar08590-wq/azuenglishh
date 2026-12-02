@@ -8983,18 +8983,14 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
       } catch (err) {
         console.warn('Lỗi đồng bộ Flashcard lên Supabase:', err);
       }
-      
-    // Bắt liên tục khi kéo con trỏ chọn chữ trên cả iPad/iPhone và PC
+    };  // <--- CHỈ CÓ ĐÚNG 1 DẤU }; NÀY ĐỂ ĐÓNG confirmSaveQuickFlashcard
+
+    // Ngay bên dưới là setInterval (khoảng dòng 8992)
     setInterval(() => {
       const bar = document.getElementById('azuMobileSelectionBar');
       if (!bar) return;
-
-      // Kiểm tra xem Modal xem tài liệu / sách có đang mở không (nếu đã đóng thì ẩn luôn thanh chọn chữ)
-      const previewModal = document.getElementById('previewModal');
-      const isDocOpen = previewModal && !previewModal.classList.contains('hidden');
-
       const text = getCleanSelection();
-      if (isDocOpen && text && text.length > 0) {
+      if (text) {
         if (bar.classList.contains('hidden') || text !== lastSelectedText) {
           updateSelectionBarPosition();
         }
