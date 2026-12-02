@@ -8747,6 +8747,24 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
       }));
     }
 
+    // Hàm tự động lấy Pinyin có dấu thanh điệu cho chữ Hán
+    window.azuFetchChinesePinyin = async function(text) {
+      const clean = (text || '').trim();
+      if (!clean || !/[\u4e00-\u9fa5]/.test(clean)) return '';
+      try {
+        const res = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=zh-CN&tl=vi&dt=rm&q=${encodeURIComponent(clean)}`);
+        if (res.ok) {
+          const data = await res.json();
+          // Google Translate trả về transliteration/pinyin ở mảng data[0][...][3]
+          if (Array.isArray(data?.[0])) {
+            const py = data[0].map(item => item[3] || '').filter(Boolean).join(' ').trim();
+            if (py) return py.toLowerCase();
+          }
+        }
+      } catch (e) {}
+      return '';
+    };
+
     window.toggleNewDeckInput = function(val) {
       const wrap = document.getElementById('azuPickerNewDeckWrap');
       if (!wrap) return;
@@ -8766,6 +8784,8 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
       const text = getCleanSelection() || lastSelectedText;
       if (!text) return;
 
+      const isChinese = /[\u4e00-\u9fa5]/.test(text);
+
       let modal = document.getElementById('azuQuickDeckPickerModal');
       if (!modal) {
         modal = document.createElement('div');
@@ -8784,7 +8804,11 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
             <div class="space-y-2.5">
               <div>
                 <label class="block text-[11px] font-bold text-slate-400 uppercase mb-1">Từ vựng / Câu đã chọn</label>
-                <input id="azuPickerCardFront" type="text" class="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-sm font-bold text-white focus:border-emerald-500 outline-none" />
+                <input id="azuPickerCardFront" type="text" oninput="handlePickerWordInput(this.value)" class="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-sm font-bold text-white focus:border-emerald-500 outline-none" />
+              </div>
+              <div id="azuPickerPinyinWrap" class="hidden">
+                <label class="block text-[11px] font-bold text-amber-400 uppercase mb-1">Phiên âm Pinyin (Tiếng Trung)</label>
+                <input id="azuPickerCardPinyin" type="text" placeholder="Đang lấy Pinyin..." class="w-full px-3 py-2 rounded-xl bg-slate-800 border border-amber-500/40 text-sm font-semibold text-amber-300 focus:border-amber-400 outline-none" />
               </div>
               <div>
                 <label class="block text-[11px] font-bold text-slate-400 uppercase mb-1">Nghĩa tiếng Việt (Tự động dịch)</label>
@@ -8810,16 +8834,21 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
       }
 
       const frontInp = document.getElementById('azuPickerCardFront');
+      const pinyinWrap = document.getElementById('azuPickerPinyinWrap');
+      const pinyinInp = document.getElementById('azuPickerCardPinyin');
       const backInp = document.getElementById('azuPickerCardBack');
       const selectEl = document.getElementById('azuPickerDeckSelect');
       const newDeckWrap = document.getElementById('azuPickerNewDeckWrap');
       const newDeckInp = document.getElementById('azuPickerNewDeckName');
 
       const decks = getAvailableFlashcardDecks();
-      const lastDeckId = localStorage.getItem('azu_last_selected_deck_id') || (decks[0]?.id || '');
+      // Tự ưu tiên chọn bộ HSK nếu từ là tiếng Trung và chưa có lựa chọn trước đó
+      const defaultZhDeck = decks.find(d => d.id.includes('zh') || d.name.toLowerCase().includes('trung') || d.name.toLowerCase().includes('hsk'))?.id;
+      const savedLastDeckId = localStorage.getItem('azu_last_selected_deck_id');
+      const selectedDeckId = (isChinese && defaultZhDeck && !savedLastDeckId) ? defaultZhDeck : (savedLastDeckId || decks[0]?.id || '');
 
       selectEl.innerHTML = decks.map(d =>
-        `<option value="${d.id.replace(/"/g, '&quot;')}" ${d.id === lastDeckId ? 'selected' : ''}>${d.icon} ${d.name}</option>`
+        `<option value="${d.id.replace(/"/g, '&quot;')}" ${d.id === selectedDeckId ? 'selected' : ''}>${d.icon} ${d.name}</option>`
       ).join('') + `<option value="__NEW_DECK__">➕ Tạo bộ thẻ mới...</option>`;
 
       if (newDeckWrap) newDeckWrap.classList.add('hidden');
@@ -8827,21 +8856,47 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
 
       frontInp.value = text;
       backInp.value = 'Đang dịch nghĩa...';
+
+      if (isChinese) {
+        pinyinWrap.classList.remove('hidden');
+        pinyinInp.value = 'Đang lấy Pinyin...';
+      } else {
+        pinyinWrap.classList.add('hidden');
+        pinyinInp.value = '';
+      }
+
       hideMobileSelectionBar();
       modal.classList.remove('hidden');
 
-      try {
-        const meaning = await window.azuSmartTranslateToVi(text);
-        backInp.value = meaning || '';
-      } catch (e) {
-        backInp.value = '';
-        backInp.placeholder = 'Nhập nghĩa tiếng Việt tại đây...';
+      // Chạy song song dịch nghĩa tiếng Việt và lấy Pinyin (nếu là tiếng Trung)
+      const [meaningResult, pinyinResult] = await Promise.allSettled([
+        window.azuSmartTranslateToVi(text),
+        isChinese ? window.azuFetchChinesePinyin(text) : Promise.resolve('')
+      ]);
+
+      backInp.value = (meaningResult.status === 'fulfilled' && meaningResult.value) ? meaningResult.value : '';
+      if (!backInp.value) backInp.placeholder = 'Nhập nghĩa tiếng Việt tại đây...';
+
+      if (isChinese) {
+        pinyinInp.value = (pinyinResult.status === 'fulfilled' && pinyinResult.value) ? pinyinResult.value : '';
+        if (!pinyinInp.value) pinyinInp.placeholder = 'Nhập Pinyin (VD: nǐ hǎo)...';
       }
     };
 
-    // 2. Đẩy thẻ mới thẳng vào biến flashcardDecks trong RAM + đồng bộ localStorage + vẽ lại UI
+    window.handlePickerWordInput = function(val) {
+      const pinyinWrap = document.getElementById('azuPickerPinyinWrap');
+      if (!pinyinWrap) return;
+      if (/[\u4e00-\u9fa5]/.test(val || '')) {
+        pinyinWrap.classList.remove('hidden');
+      } else {
+        pinyinWrap.classList.add('hidden');
+      }
+    };
+
+    // 2. Lưu vĩnh viễn vào biến RAM + localStorage + gọi hàm lưu chuẩn của ứng dụng
     window.confirmSaveQuickFlashcard = function() {
       const word = (document.getElementById('azuPickerCardFront')?.value || '').trim();
+      const pinyin = (document.getElementById('azuPickerCardPinyin')?.value || '').trim();
       const meaning = (document.getElementById('azuPickerCardBack')?.value || '').trim() || '(Chưa nhập nghĩa)';
       const selectVal = document.getElementById('azuPickerDeckSelect')?.value;
       const newDeckName = (document.getElementById('azuPickerNewDeckName')?.value || '').trim();
@@ -8857,10 +8912,18 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
         word: word,
         meaning: meaning
       };
+      if (isChinese && pinyin && pinyin !== 'Đang lấy Pinyin...') {
+        newCard.pinyin = pinyin;
+      }
 
-      const targetDecksList = (typeof flashcardDecks !== 'undefined' && Array.isArray(flashcardDecks))
-        ? flashcardDecks
-        : JSON.parse(localStorage.getItem('azu_flashcard_decks') || '[]');
+      // Đọc mới nhất từ localStorage hợp nhất với RAM để không bao giờ mất dữ liệu cũ
+      let latestDecks = [];
+      try {
+        latestDecks = JSON.parse(localStorage.getItem('azu_flashcard_decks') || '[]');
+      } catch (e) {}
+      if ((!Array.isArray(latestDecks) || latestDecks.length === 0) && typeof flashcardDecks !== 'undefined') {
+        latestDecks = flashcardDecks;
+      }
 
       let targetDeckObj = null;
 
@@ -8876,9 +8939,9 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
           icon: isChinese ? '🇨🇳' : '🇬🇧',
           cards: [newCard]
         };
-        targetDecksList.push(targetDeckObj);
+        latestDecks.push(targetDeckObj);
       } else {
-        targetDeckObj = targetDecksList.find(d => d.id === selectVal);
+        targetDeckObj = latestDecks.find(d => d.id === selectVal);
         if (targetDeckObj) {
           if (!Array.isArray(targetDeckObj.cards)) targetDeckObj.cards = [];
           targetDeckObj.cards.unshift(newCard);
@@ -8890,13 +8953,17 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
         return;
       }
 
+      // Cập nhật đồng bộ cả biến toàn cục lẫn localStorage
       if (typeof flashcardDecks !== 'undefined') {
-        flashcardDecks = targetDecksList;
+        flashcardDecks = latestDecks;
       }
-      localStorage.setItem('azu_flashcard_decks', JSON.stringify(targetDecksList));
+      localStorage.setItem('azu_flashcard_decks', JSON.stringify(latestDecks));
       localStorage.setItem('azu_last_selected_deck_id', targetDeckObj.id);
 
+      // Kích hoạt toàn bộ cơ chế lưu trữ & đồng bộ đám mây (nếu có) của app
       if (typeof saveDecks === 'function') saveDecks();
+      if (typeof saveFlashcardDecks === 'function') saveFlashcardDecks();
+      if (typeof triggerAutoSync === 'function') triggerAutoSync();
       if (typeof renderDecks === 'function') renderDecks();
       if (typeof activeDeckId !== 'undefined' && activeDeckId === targetDeckObj.id && typeof openDeck === 'function') {
         openDeck(targetDeckObj.id);
