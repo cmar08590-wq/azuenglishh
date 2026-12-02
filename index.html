@@ -4539,7 +4539,7 @@ if (typeof switchDocNotePage === 'function') switchDocNotePage(currentPdfPage);
       renderPdfPage(currentPdfPage);
     }
 
-  // --- NHẬN DIỆN CHỮ TRỰC TIẾP TRÊN TRANG PDF ẢNH (TESSERACT OCR) ---
+ // --- NHẬN DIỆN CHỮ TRỰC TIẾP TRÊN TRANG PDF ẢNH (TESSERACT OCR) ---
     async function runPageOcr() {
       if (!pdfDocInstance) return showToast('Chỉ dùng cho file PDF!', 'error');
       const previewBody = document.getElementById('previewBody');
@@ -4553,7 +4553,6 @@ if (typeof switchDocNotePage === 'function') switchDocNotePage(currentPdfPage);
       btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang quét...';
 
       try {
-        // Tự động nạp thư viện Tesseract nếu chưa tải xong
         if (typeof Tesseract === 'undefined') {
           await new Promise((resolve, reject) => {
             const s = document.createElement('script');
@@ -4569,35 +4568,72 @@ if (typeof switchDocNotePage === 'function') switchDocNotePage(currentPdfPage);
         const result = await Tesseract.recognize(canvas, ocrLang);
 
         const words = result.data.words || [];
-        if (words.length === 0) {
+        const fullText = (result.data.text || '').trim();
+        if (words.length === 0 && !fullText) {
           showToast('Không nhận diện được chữ nào trên trang này!', 'error');
           return;
         }
 
+        // 1. Kích hoạt lớp chữ phủ đúng tỷ lệ hiển thị lên mặt trang PDF
+        const scaleX = canvas.clientWidth / (canvas.width || 1);
+        const scaleY = canvas.clientHeight / (canvas.height || 1);
+
         textLayerDiv.innerHTML = '';
-        let extracted = [];
+        textLayerDiv.style.pointerEvents = 'auto';
+        textLayerDiv.style.zIndex = '20';
+        textLayerDiv.style.width = `${canvas.clientWidth}px`;
+        textLayerDiv.style.height = `${canvas.clientHeight}px`;
 
         words.forEach(w => {
           const cleanWord = (w.text || '').trim();
           if (!cleanWord) return;
-          extracted.push(cleanWord);
 
           const span = document.createElement('span');
           span.textContent = cleanWord + ' ';
           span.style.position = 'absolute';
-          span.style.left = `${w.bbox.x0}px`;
-          span.style.top = `${w.bbox.y0}px`;
-          span.style.width = `${w.bbox.x1 - w.bbox.x0}px`;
-          span.style.height = `${w.bbox.y1 - w.bbox.y0}px`;
-          span.style.fontSize = `${Math.max(10, (w.bbox.y1 - w.bbox.y0) * 0.85)}px`;
+          span.style.left = `${w.bbox.x0 * scaleX}px`;
+          span.style.top = `${w.bbox.y0 * scaleY}px`;
+          span.style.width = `${(w.bbox.x1 - w.bbox.x0) * scaleX}px`;
+          span.style.height = `${(w.bbox.y1 - w.bbox.y0) * scaleY}px`;
+          span.style.fontSize = `${Math.max(10, (w.bbox.y1 - w.bbox.y0) * scaleY * 0.85)}px`;
           span.style.color = 'transparent';
           span.style.cursor = 'text';
           span.style.userSelect = 'text';
+          span.style.webkitUserSelect = 'text';
           textLayerDiv.appendChild(span);
         });
 
-        currentPageExtractedText = extracted.join(' ');
-        showToast(`Đã quét xong ${words.length} từ! Bạn có thể bôi đen hoặc dùng AI tóm tắt ngay.`);
+        currentPageExtractedText = fullText || words.map(w => w.text).join(' ');
+
+        // 2. Hiển thị khung văn bản đã quét rõ ràng ngay bên dưới để dễ bôi đen dịch / lưu Flashcard
+        let ocrResultBox = document.getElementById('azuPdfOcrResultBox');
+        if (!ocrResultBox) {
+          ocrResultBox = document.createElement('div');
+          ocrResultBox.id = 'azuPdfOcrResultBox';
+          ocrResultBox.className = 'w-full max-w-4xl mx-auto mt-4 mb-6 p-4 rounded-2xl bg-slate-900/95 border border-emerald-500/40 text-slate-100 shadow-xl';
+          previewBody.appendChild(ocrResultBox);
+        }
+
+        const safeDisplayText = currentPageExtractedText
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/\n/g, '<br>');
+
+        ocrResultBox.innerHTML = `
+          <div class="flex items-center justify-between border-b border-slate-800 pb-2.5 mb-3">
+            <span class="text-xs font-extrabold text-emerald-400 flex items-center gap-2">
+              <i class="fa-solid fa-file-lines"></i> Văn bản đã quét (${words.length} từ) — Bôi đen từ bất kỳ để Dịch / Lưu Flashcard
+            </span>
+            <button type="button" onclick="document.getElementById('azuPdfOcrResultBox')?.remove()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-slate-300">
+              Đóng
+            </button>
+          </div>
+          <div class="text-sm sm:text-base leading-relaxed select-text whitespace-pre-wrap font-medium text-slate-100 max-h-72 overflow-y-auto pr-1">${safeDisplayText}</div>
+        `;
+        ocrResultBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+        showToast(`Đã quét xong ${words.length} từ! Bạn có thể bôi đen trực tiếp trên PDF hoặc khung bên dưới.`);
       } catch (err) {
         showToast('Lỗi quét chữ: ' + err.message, 'error');
       } finally {
