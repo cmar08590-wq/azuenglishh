@@ -8971,18 +8971,18 @@ Trả về DUY NHẤT mảng JSON thuần (không markdown):
         showToast(`Đã lưu "${word}" vào [${targetDeckObj.name}]!`);
       }
 
-      // Đẩy ngay lên tài khoản đám mây để lần sau mở web không bị dữ liệu cũ ghi đè
+     // Đẩy ngay lên Supabase Cloud (lấy đúng userId từ phiên đăng nhập Supabase)
       try {
-        if (typeof saveDataToCloud === 'function') {
-          const uid = (typeof currentUser !== 'undefined' && currentUser?.uid)
-            || (typeof userData !== 'undefined' && (userData?.uid || userData?.id))
-            || localStorage.getItem('azu_user_id');
-          await saveDataToCloud(uid);
+        if (typeof saveDataToCloud === 'function' && typeof supabaseClient !== 'undefined') {
+          const { data: { session } } = await supabaseClient.auth.getSession();
+          const uid = session?.user?.id || (await supabaseClient.auth.getUser())?.data?.user?.id;
+          if (uid) {
+            await saveDataToCloud(uid);
+          }
         }
       } catch (err) {
-        console.warn('Lỗi đồng bộ Flashcard lên mây:', err);
+        console.warn('Lỗi đồng bộ Flashcard lên Supabase:', err);
       }
-    };
       
     // Bắt liên tục khi kéo con trỏ chọn chữ trên cả iPad/iPhone và PC
     setInterval(() => {
