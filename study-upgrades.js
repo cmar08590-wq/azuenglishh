@@ -31,7 +31,6 @@
     refreshDueBadges();
   }
 
-  // Kiểm tra thẻ có đến hạn ôn hôm nay không (thẻ mới chưa học cũng tính là cần ôn)
   function isCardDueToday(card) {
     if (!card) return false;
     if (!card.srs || typeof card.srs.dueAt !== 'number') return true;
@@ -52,7 +51,6 @@
     return list;
   }
 
-  // Cập nhật lịch SRS theo 4 mức: 'again' (Quên), 'hard' (Khó), 'good' (Nhớ), 'easy' (Dễ)
   function applySrsRating(card, rating) {
     const now = Date.now();
     const srs = card.srs || { reps: 0, interval: 0, ease: 2.5, dueAt: now };
@@ -61,7 +59,7 @@
       srs.reps = 0;
       srs.interval = 0;
       srs.ease = Math.max(1.3, srs.ease - 0.2);
-      srs.dueAt = now + 10 * 60 * 1000; // Lặp lại sau 10 phút
+      srs.dueAt = now + 10 * 60 * 1000;
     } else if (rating === 'hard') {
       srs.reps = Math.max(1, srs.reps);
       srs.interval = Math.max(1, Math.round((srs.interval || 1) * 1.2));
@@ -85,7 +83,6 @@
     card.srs = srs;
   }
 
-  // Cho phép Minigame đánh dấu từ trả lời sai thành "Cần ôn ngay hôm nay"
   window.azuMarkWordForSrsReview = function(wordText) {
     if (!wordText) return;
     let changed = false;
@@ -101,11 +98,15 @@
     if (changed) persistDecks();
   };
 
-  // Cập nhật huy hiệu số thẻ cần ôn hôm nay ngay trên menu trái & khu vực Flashcards
+  // Tìm đúng khung nội dung chính bên phải (loại trừ sidebar/nav bên trái)
+  function findMainContentArea() {
+    return document.querySelector('main') || document.getElementById('mainContent') || document.body;
+  }
+
   function refreshDueBadges() {
     const dueCount = getDueCards().length;
 
-    // 1. Huy hiệu trên nút "Flashcards Từ Vựng" ở thanh menu bên trái
+    // 1. Huy hiệu gọn gàng trên nút "Flashcards Từ Vựng" ở thanh menu bên trái
     const sideBtns = Array.from(document.querySelectorAll('aside button, nav button, aside a, nav a'));
     const fcSideBtn = sideBtns.find(el => /Flashcards/i.test(el.textContent || ''));
     if (fcSideBtn) {
@@ -113,38 +114,49 @@
       if (!badge) {
         badge = document.createElement('span');
         badge.id = 'azuSrsSidebarBadge';
-        badge.className = 'ml-auto px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-500 text-white shadow';
         fcSideBtn.appendChild(badge);
       }
-      badge.textContent = dueCount > 0 ? `${dueCount} ôn` : 'Xong';
+      badge.textContent = dueCount > 0 ? `${dueCount}` : '✓';
       badge.className = dueCount > 0
-        ? 'ml-auto px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-500 text-white shadow'
-        : 'ml-auto px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300';
+        ? 'ml-auto px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-500 text-white shrink-0'
+        : 'ml-auto px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 shrink-0';
     }
 
-    // 2. Thanh trạng thái SRS ngay đầu khu vực Flashcards
+    // 2. Chỉ gắn thanh SRS khi thực sự đang mở màn hình chức năng Flashcards (không gắn vào thẻ ngoài Sảnh)
     injectSrsBannerInFlashcards(dueCount);
   }
 
   function injectSrsBannerInFlashcards(dueCount) {
-    // Tìm vùng chứa giao diện Flashcards đang hiển thị
-    const fcHeading = Array.from(document.querySelectorAll('h1, h2, h3, div')).find(
-      el => el.children.length === 0 && /Flashcard|Bộ thẻ từ vựng|Học Flashcards/i.test((el.textContent || '').trim())
-    );
-    const hostContainer = fcHeading?.closest('section, .space-y-6, .space-y-4, main > div') || document.getElementById('flashcardView');
-    if (!hostContainer) return;
+    const mainArea = findMainContentArea();
+    // Dấu hiệu nhận biết đang mở màn hình Flashcards: có tiêu đề trang Flashcards (h1/h2) hoặc nút tạo bộ thẻ, và KHÔNG nằm trong lưới thẻ Sảnh
+    const fcHeader = Array.from(mainArea.querySelectorAll('h1, h2')).find(el => {
+      if (el.closest('aside, nav, button, a')) return false;
+      const txt = (el.textContent || '').trim();
+      return /Flashcards|Bộ Thẻ Từ Vựng/i.test(txt) && !/Sảnh Học Tập/i.test(txt);
+    });
 
-    let banner = document.getElementById('azuSrsFlashcardBanner');
+    const existingBanner = document.getElementById('azuSrsFlashcardBanner');
+    if (!fcHeader) {
+      // Nếu không ở tab Flashcards thì ẩn đi để không dính sang tab khác
+      if (existingBanner) existingBanner.remove();
+      return;
+    }
+
+    // Chèn ngay phía dưới thanh tiêu đề của trang Flashcards
+    const headerWrapper = fcHeader.closest('div.flex') || fcHeader.parentElement;
+    if (!headerWrapper || !headerWrapper.parentElement) return;
+
+    let banner = existingBanner;
     if (!banner) {
       banner = document.createElement('div');
       banner.id = 'azuSrsFlashcardBanner';
-      banner.className = 'mb-4 p-3.5 rounded-2xl bg-gradient-to-r from-indigo-950/90 via-slate-900 to-rose-950/60 border border-indigo-500/30 flex flex-wrap items-center justify-between gap-3';
-      hostContainer.insertBefore(banner, hostContainer.firstChild);
+      banner.className = 'my-4 p-3.5 rounded-2xl bg-gradient-to-r from-indigo-950/90 via-slate-900 to-rose-950/60 border border-indigo-500/30 flex flex-wrap items-center justify-between gap-3';
+      headerWrapper.parentElement.insertBefore(banner, headerWrapper.nextSibling);
     }
 
     banner.innerHTML = `
       <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-xl bg-rose-500/20 border border-rose-500/40 flex items-center justify-center text-rose-300 font-black text-sm">
+        <div class="w-10 h-10 rounded-xl bg-rose-500/20 border border-rose-500/40 flex items-center justify-center text-rose-300 font-black text-sm shrink-0">
           ${dueCount}
         </div>
         <div>
@@ -152,19 +164,16 @@
             Lịch Ôn Tập Ngắt Quãng (SRS): <span class="text-rose-400">${dueCount} thẻ cần ôn hôm nay</span>
           </div>
           <div class="text-[11px] text-slate-400">
-            Hệ thống tự tính chu kỳ lặp lại theo mức độ nhớ của bạn
+            Tự động tính ngày lặp lại theo 4 mức độ ghi nhớ (Quên / Khó / Nhớ / Dễ)
           </div>
         </div>
       </div>
-      <div class="flex items-center gap-2">
-        <button type="button" onclick="openAzuSrsReviewModal()" class="px-4 py-2 rounded-xl ${dueCount > 0 ? 'bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-900/40' : 'bg-emerald-600/30 text-emerald-300 border border-emerald-500/40'} text-xs font-extrabold transition">
-          ${dueCount > 0 ? `Ôn ngay ${dueCount} thẻ đến hạn` : 'Đã hoàn thành hôm nay ✓'}
-        </button>
-      </div>
+      <button type="button" onclick="openAzuSrsReviewModal()" class="px-4 py-2 rounded-xl ${dueCount > 0 ? 'bg-rose-600 hover:bg-rose-500 text-white shadow-lg' : 'bg-emerald-600/30 text-emerald-300 border border-emerald-500/40'} text-xs font-extrabold transition">
+        ${dueCount > 0 ? `Ôn ngay ${dueCount} thẻ đến hạn` : 'Đã hoàn thành hôm nay ✓'}
+      </button>
     `;
   }
 
-  // Modal phiên ôn tập SRS chuyên biệt (4 nút Quên / Khó / Nhớ / Dễ)
   window.openAzuSrsReviewModal = function(deckId = '') {
     let queue = getDueCards(deckId);
     if (queue.length === 0) {
@@ -282,7 +291,6 @@
       const current = queue.shift();
       applySrsRating(current.card, rating);
       if (rating === 'again') {
-        // Đưa lại vào cuối hàng đợi phiên hiện tại để ôn lại sau vài thẻ
         queue.push(current);
       } else {
         reviewedCount++;
@@ -299,19 +307,31 @@
   window.refreshAzuSrs = refreshDueBadges;
 
   // =========================================================================
-  // PHẦN 2: NÂNG CẤP MỤC LUYỆN VIẾT & CHECK BÀI (BEC VANTAGE / C1 / HSK 3)
+  // PHẦN 2: NÂNG CẤP MỤC LUYỆN VIẾT & CHECK BÀI (CHỈ HIỆN TRONG TAB LUYỆN VIẾT)
   // =========================================================================
   function injectWritingProStudio() {
-    // Tìm vùng Luyện Viết & Check Bài hiện có
-    const writingHeading = Array.from(document.querySelectorAll('h1, h2, h3, div')).find(
-      el => el.children.length === 0 && /Luyện Viết|Check Bài|Chấm Bài/i.test((el.textContent || '').trim())
-    );
-    const host = writingHeading?.closest('section, main > div, .space-y-6') || document.getElementById('writingView');
-    if (!host || document.getElementById('azuWritingProPanel')) return;
+    const mainArea = findMainContentArea();
+    // Chỉ tìm tiêu đề h1/h2 của trang Luyện Viết bên trong vùng nội dung chính (không đụng Sảnh hay Sidebar)
+    const writingHeader = Array.from(mainArea.querySelectorAll('h1, h2')).find(el => {
+      if (el.closest('aside, nav, button, a')) return false;
+      const txt = (el.textContent || '').trim();
+      return /Luyện Viết|Check Bài Viết/i.test(txt) && !/Sảnh Học Tập/i.test(txt);
+    });
+
+    const existingPanel = document.getElementById('azuWritingProPanel');
+    if (!writingHeader) {
+      if (existingPanel) existingPanel.remove();
+      return;
+    }
+
+    if (existingPanel) return;
+
+    const headerWrapper = writingHeader.closest('div.flex') || writingHeader.parentElement;
+    if (!headerWrapper || !headerWrapper.parentElement) return;
 
     const panel = document.createElement('div');
     panel.id = 'azuWritingProPanel';
-    panel.className = 'mb-6 p-4 sm:p-5 rounded-2xl bg-slate-900 border border-slate-700/80 text-white space-y-4 shadow-xl';
+    panel.className = 'my-4 p-4 sm:p-5 rounded-2xl bg-slate-900 border border-slate-700/80 text-white space-y-4 shadow-xl';
     panel.innerHTML = `
       <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
         <div>
@@ -331,10 +351,8 @@
         </div>
       </div>
 
-      <!-- Khung đề bài gợi ý -->
       <div id="azuWritingPromptBox" class="hidden p-3 rounded-xl bg-indigo-950/50 border border-indigo-500/30 text-xs text-indigo-200 leading-relaxed"></div>
 
-      <!-- Bố cục 2 cột song song: Bài viết gốc & Bản sửa lỗi -->
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div class="space-y-2">
           <div class="flex items-center justify-between text-xs font-bold text-slate-300">
@@ -364,7 +382,7 @@
       </div>
     `;
 
-    host.insertBefore(panel, host.firstChild);
+    headerWrapper.parentElement.insertBefore(panel, headerWrapper.nextSibling);
   }
 
   window.updateAzuWritingCounter = function() {
@@ -380,7 +398,6 @@
     const box = document.getElementById('azuWritingPromptBox');
     if (!box) return;
 
-    // Lấy ngẫu nhiên 4 từ trong kho Flashcard để lồng vào đề bài
     const allCards = [];
     getDecks().forEach(d => (d.cards || []).forEach(c => allCards.push(c)));
     const sampleWords = allCards.sort(() => Math.random() - 0.5).slice(0, 4).map(c => c.word);
@@ -431,7 +448,6 @@ Bài viết của học viên:
 """${text}"""`;
 
     try {
-      // Tận dụng hàm gọi Gemini AI sẵn có của trang (nếu có) hoặc hiển thị phân tích cục bộ
       let rawResponse = '';
       if (typeof callGeminiAPI === 'function') {
         rawResponse = await callGeminiAPI(prompt);
@@ -458,7 +474,7 @@ Bài viết của học viên:
           `).join('')
         : '<div class="text-emerald-400 text-xs">Không phát hiện lỗi ngữ pháp nghiêm trọng nào!</div>';
 
-      const vocabHtml = (data.upgradeVocab || []).map((v, i) => `
+      const vocabHtml = (data.upgradeVocab || []).map(v => `
         <div class="flex items-center justify-between gap-2 p-2 rounded-xl bg-slate-900 border border-slate-800">
           <div>
             <span class="font-bold text-amber-300">${v.word}</span>
@@ -490,7 +506,7 @@ Bài viết của học viên:
         </div>
       `;
     } catch (err) {
-      out.innerHTML = `<div class="text-rose-400 text-xs">Chưa thể phân tích tự động (${err.message}). Bạn có thể dùng khung chấm AI bên dưới hoặc kiểm tra kết nối API.</div>`;
+      out.innerHTML = `<div class="text-rose-400 text-xs">Chưa thể phân tích tự động (${err.message}).</div>`;
     } finally {
       btn.disabled = false;
       btn.textContent = 'Phân tích & Sửa lỗi chi tiết';
@@ -513,7 +529,7 @@ Bài viết của học viên:
   };
 
   // =========================================================================
-  // KHỞI TẠO & THEO DÕI CHUYỂN TAB ĐỂ GẮN GIAO DIỆN ĐÚNG CHỖ
+  // KHỞI TẠO & THEO DÕI CHUYỂN TAB ĐỂ GẮN ĐÚNG VỊ TRÍ
   // =========================================================================
   function syncUpgrades() {
     refreshDueBadges();
@@ -526,9 +542,8 @@ Bài viết của học viên:
     syncUpgrades();
   }
 
-  // Cập nhật lại mỗi khi người dùng chuyển tab trên menu trái
   document.addEventListener('click', (e) => {
-    if (e.target.closest('aside button, nav button')) {
+    if (e.target.closest('aside button, nav button, main button, a')) {
       setTimeout(syncUpgrades, 150);
     }
   });
