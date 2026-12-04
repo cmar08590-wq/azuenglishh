@@ -101,7 +101,7 @@
   function refreshDueBadges() {
     const dueCount = getDueCards('').length;
 
-    // 1. Huy hiệu số thẻ cần ôn trên nút "Flashcards Từ Vựng" ở thanh menu trái
+    // 1. Huy hiệu trên nút "Flashcards Từ Vựng" ở menu trái
     const sideBtns = Array.from(document.querySelectorAll('aside button, nav button, aside a, nav a'));
     const fcSideBtn = sideBtns.find(el => /Flashcards/i.test(el.textContent || ''));
     if (fcSideBtn) {
@@ -111,13 +111,16 @@
         badge.id = 'azuSrsSidebarBadge';
         fcSideBtn.appendChild(badge);
       }
-      badge.textContent = dueCount > 0 ? String(dueCount) : '✓';
-      badge.className = dueCount > 0
-        ? 'ml-auto px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-500 text-white shrink-0'
-        : 'ml-auto px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 shrink-0';
+      const nextText = dueCount > 0 ? String(dueCount) : '✓';
+      if (badge.textContent !== nextText) {
+        badge.textContent = nextText;
+        badge.className = dueCount > 0
+          ? 'ml-auto px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-500 text-white shrink-0'
+          : 'ml-auto px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 shrink-0';
+      }
     }
 
-    // 2. Chèn thanh SRS vào bên trong Modal Flashcards đang mở
+    // 2. Chỉ chèn vào Modal Flashcards nếu Modal đang mở
     injectSrsBannerInFlashcardModal(dueCount);
   }
 
@@ -140,6 +143,9 @@
       banner.className = 'mb-4 p-3 rounded-2xl bg-gradient-to-r from-indigo-950/90 via-slate-900 to-rose-950/60 border border-indigo-500/30 flex flex-wrap items-center justify-between gap-2.5';
       topBarRow.parentElement.insertBefore(banner, topBarRow);
     }
+
+    if (banner.dataset.lastCount === String(dueCount)) return;
+    banner.dataset.lastCount = String(dueCount);
 
     banner.innerHTML = `
       <div class="flex items-center gap-2.5">
@@ -297,13 +303,15 @@
   // PHẦN 2: NÂNG CẤP TRỰC TIẾP BÊN TRONG MODAL "TRỢ LÝ CHECK BÀI VIẾT"
   // =========================================================================
   function injectWritingProStudio() {
+    if (document.getElementById('azuWritingProToolbar')) return;
+
     const labelEl = Array.from(document.querySelectorAll('label, p, div, span')).find(el => {
       if (el.children.length > 0) return false;
       const rect = el.getBoundingClientRect();
       return rect.width > 0 && /Dán đoạn văn tiếng Anh của bạn/i.test((el.textContent || '').trim());
     });
 
-    if (!labelEl || document.getElementById('azuWritingProToolbar')) return;
+    if (!labelEl) return;
 
     const modalCard = labelEl.closest('div[class*="max-w-"]');
     if (modalCard) {
@@ -470,7 +478,7 @@
   };
 
   // =========================================================================
-  // THEO DÕI KHI MỞ MODAL FLASHCARDS HOẶC MODAL CHECK BÀI VIẾT
+  // CHẠY NHẸ NHÀNG KHI TẢI TRANG VÀ SAU KHI CLICK MỞ MODAL (KHÔNG DÙNG OBSERVER)
   // =========================================================================
   function syncUpgrades() {
     refreshDueBadges();
@@ -478,13 +486,14 @@
   }
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', syncUpgrades);
+    document.addEventListener('DOMContentLoaded', () => setTimeout(syncUpgrades, 400));
   } else {
-    syncUpgrades();
+    setTimeout(syncUpgrades, 400);
   }
 
-  const observer = new MutationObserver(() => {
-    syncUpgrades();
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('button, a, [onclick]')) {
+      setTimeout(syncUpgrades, 120);
+    }
   });
-  observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
 })();
