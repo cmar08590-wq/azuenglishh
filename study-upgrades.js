@@ -3,7 +3,7 @@
   window.__azuStudyUpgradesLoaded = true;
 
   // =========================================================================
-  // PHẦN 1: HỆ THỐNG LỊCH ÔN TẬP NGẮT QUÃNG (SRS - SM2) TRONG FLASHCARDS
+  // PHẦN 1: HỆ THỐNG LỊCH ÔN TẬP NGẮT QUÃNG (SRS - SM2) TRONG MODAL FLASHCARDS
   // =========================================================================
   const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -98,15 +98,10 @@
     if (changed) persistDecks();
   };
 
-  // Tìm đúng khung nội dung chính bên phải (loại trừ sidebar/nav bên trái)
-  function findMainContentArea() {
-    return document.querySelector('main') || document.getElementById('mainContent') || document.body;
-  }
-
   function refreshDueBadges() {
     const dueCount = getDueCards().length;
 
-    // 1. Huy hiệu gọn gàng trên nút "Flashcards Từ Vựng" ở thanh menu bên trái
+    // 1. Huy hiệu trên nút "Flashcards Từ Vựng" ở thanh menu bên trái
     const sideBtns = Array.from(document.querySelectorAll('aside button, nav button, aside a, nav a'));
     const fcSideBtn = sideBtns.find(el => /Flashcards/i.test(el.textContent || ''));
     if (fcSideBtn) {
@@ -122,54 +117,48 @@
         : 'ml-auto px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 shrink-0';
     }
 
-    // 2. Chỉ gắn thanh SRS khi thực sự đang mở màn hình chức năng Flashcards (không gắn vào thẻ ngoài Sảnh)
-    injectSrsBannerInFlashcards(dueCount);
+    // 2. Chèn thẳng vào bên trong Modal "Flashcards" đang mở
+    injectSrsBannerInFlashcardModal(dueCount);
   }
 
-  function injectSrsBannerInFlashcards(dueCount) {
-    const mainArea = findMainContentArea();
-    // Dấu hiệu nhận biết đang mở màn hình Flashcards: có tiêu đề trang Flashcards (h1/h2) hoặc nút tạo bộ thẻ, và KHÔNG nằm trong lưới thẻ Sảnh
-    const fcHeader = Array.from(mainArea.querySelectorAll('h1, h2')).find(el => {
-      if (el.closest('aside, nav, button, a')) return false;
-      const txt = (el.textContent || '').trim();
-      return /Flashcards|Bộ Thẻ Từ Vựng/i.test(txt) && !/Sảnh Học Tập/i.test(txt);
+  function injectSrsBannerInFlashcardModal(dueCount) {
+    // Tìm phần tử chữ "Chọn một bộ thẻ để học:" nằm bên trong hộp thoại Flashcards
+    const promptEl = Array.from(document.querySelectorAll('p, div, span, label')).find(el => {
+      if (el.children.length > 0) return false;
+      const rect = el.getBoundingClientRect();
+      return rect.width > 0 && /Chọn một bộ thẻ để học/i.test((el.textContent || '').trim());
     });
 
-    const existingBanner = document.getElementById('azuSrsFlashcardBanner');
-    if (!fcHeader) {
-      // Nếu không ở tab Flashcards thì ẩn đi để không dính sang tab khác
-      if (existingBanner) existingBanner.remove();
-      return;
-    }
+    if (!promptEl) return;
 
-    // Chèn ngay phía dưới thanh tiêu đề của trang Flashcards
-    const headerWrapper = fcHeader.closest('div.flex') || fcHeader.parentElement;
-    if (!headerWrapper || !headerWrapper.parentElement) return;
+    // Khung hàng ngang chứa chữ "Chọn một bộ thẻ để học:" và nút "+ Tạo bộ mới"
+    const topBarRow = promptEl.parentElement;
+    if (!topBarRow || !topBarRow.parentElement) return;
 
-    let banner = existingBanner;
+    let banner = document.getElementById('azuSrsFlashcardBanner');
     if (!banner) {
       banner = document.createElement('div');
       banner.id = 'azuSrsFlashcardBanner';
-      banner.className = 'my-4 p-3.5 rounded-2xl bg-gradient-to-r from-indigo-950/90 via-slate-900 to-rose-950/60 border border-indigo-500/30 flex flex-wrap items-center justify-between gap-3';
-      headerWrapper.parentElement.insertBefore(banner, headerWrapper.nextSibling);
+      banner.className = 'mb-4 p-3 rounded-2xl bg-gradient-to-r from-indigo-950/90 via-slate-900 to-rose-950/60 border border-indigo-500/30 flex flex-wrap items-center justify-between gap-2.5';
+      topBarRow.parentElement.insertBefore(banner, topBarRow);
     }
 
     banner.innerHTML = `
-      <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-xl bg-rose-500/20 border border-rose-500/40 flex items-center justify-center text-rose-300 font-black text-sm shrink-0">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-rose-500/20 border border-rose-500/40 flex items-center justify-center text-rose-300 font-black text-xs shrink-0">
           ${dueCount}
         </div>
         <div>
-          <div class="text-xs sm:text-sm font-black text-white">
-            Lịch Ôn Tập Ngắt Quãng (SRS): <span class="text-rose-400">${dueCount} thẻ cần ôn hôm nay</span>
+          <div class="text-xs font-black text-white">
+            Lịch Ôn Ngắt Quãng: <span class="text-rose-400">${dueCount} thẻ cần ôn hôm nay</span>
           </div>
-          <div class="text-[11px] text-slate-400">
-            Tự động tính ngày lặp lại theo 4 mức độ ghi nhớ (Quên / Khó / Nhớ / Dễ)
+          <div class="text-[10px] text-slate-400">
+            Tự tính lịch lặp lại theo mức độ nhớ
           </div>
         </div>
       </div>
-      <button type="button" onclick="openAzuSrsReviewModal()" class="px-4 py-2 rounded-xl ${dueCount > 0 ? 'bg-rose-600 hover:bg-rose-500 text-white shadow-lg' : 'bg-emerald-600/30 text-emerald-300 border border-emerald-500/40'} text-xs font-extrabold transition">
-        ${dueCount > 0 ? `Ôn ngay ${dueCount} thẻ đến hạn` : 'Đã hoàn thành hôm nay ✓'}
+      <button type="button" onclick="openAzuSrsReviewModal()" class="px-3.5 py-1.5 rounded-xl ${dueCount > 0 ? 'bg-rose-600 hover:bg-rose-500 text-white shadow' : 'bg-emerald-600/30 text-emerald-300 border border-emerald-500/40'} text-xs font-extrabold transition">
+        ${dueCount > 0 ? `Ôn ngay (${dueCount})` : 'Đã xong hôm nay ✓'}
       </button>
     `;
   }
@@ -185,7 +174,7 @@
     if (!modal) {
       modal = document.createElement('div');
       modal.id = 'azuSrsReviewModal';
-      modal.className = 'fixed inset-0 z-[2147483642] bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-3 sm:p-5';
+      modal.className = 'fixed inset-0 z-[2147483645] bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-3 sm:p-5';
       document.body.appendChild(modal);
     }
 
@@ -208,7 +197,7 @@
         persistDecks();
         modal.innerHTML = `
           <div class="w-full max-w-md bg-slate-900 border border-emerald-500/40 rounded-3xl p-6 text-center text-white space-y-4 shadow-2xl">
-            <div class="text-4xl font-black text-emerald-400">HOÀN THÀNH!</div>
+            <div class="text-3xl font-black text-emerald-400">HOÀN THÀNH!</div>
             <p class="text-sm text-slate-300">Bạn vừa hoàn tất <strong>${reviewedCount}</strong> thẻ ôn tập theo lịch SRS hôm nay.</p>
             <button type="button" onclick="document.getElementById('azuSrsReviewModal')?.remove()" class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-extrabold text-white">
               Quay lại Flashcards
@@ -234,7 +223,7 @@
           </div>
 
           <div class="p-6">
-            <div onclick="window.__flipAzuSrsCard()" class="cursor-pointer min-h-[220px] p-6 rounded-2xl bg-slate-800/80 border border-slate-700 hover:border-indigo-500/50 flex flex-col items-center justify-center text-center transition">
+            <div onclick="window.__flipAzuSrsCard()" class="cursor-pointer min-h-[210px] p-6 rounded-2xl bg-slate-800/80 border border-slate-700 hover:border-indigo-500/50 flex flex-col items-center justify-center text-center transition">
               <div class="text-[11px] uppercase tracking-wider text-slate-400 font-bold mb-2">
                 ${flipped ? 'Mặt sau — Đánh giá mức độ ghi nhớ' : 'Mặt trước — Bấm vào thẻ để lật xem nghĩa'}
               </div>
@@ -248,8 +237,7 @@
 
               ${flipped ? `
                 <div class="w-full border-t border-slate-700 my-4"></div>
-                <div class="text-lg font-extrabold text-emerald-300">${c.meaning}</div>
-                ${c.example ? `<div class="text-xs text-slate-300 italic mt-2">"${c.example}"</div>` : ''}
+                <div class="text-lg font-extrabold text-emerald-300">${c.meaning}</div>${c.example ? `<div class="text-xs text-slate-300 italic mt-2">"${c.example}"</div>` : ''}
               ` : ''}
             </div>
 
@@ -307,91 +295,54 @@
   window.refreshAzuSrs = refreshDueBadges;
 
   // =========================================================================
-  // PHẦN 2: NÂNG CẤP MỤC LUYỆN VIẾT & CHECK BÀI (CHỈ HIỆN TRONG TAB LUYỆN VIẾT)
+  // PHẦN 2: NÂNG CẤP TRỰC TIẾP BÊN TRONG MODAL "TRỢ LÝ CHECK BÀI VIẾT"
   // =========================================================================
   function injectWritingProStudio() {
-    const mainArea = findMainContentArea();
-    // Chỉ tìm tiêu đề h1/h2 của trang Luyện Viết bên trong vùng nội dung chính (không đụng Sảnh hay Sidebar)
-    const writingHeader = Array.from(mainArea.querySelectorAll('h1, h2')).find(el => {
-      if (el.closest('aside, nav, button, a')) return false;
-      const txt = (el.textContent || '').trim();
-      return /Luyện Viết|Check Bài Viết/i.test(txt) && !/Sảnh Học Tập/i.test(txt);
+    // Tìm nhãn "Dán đoạn văn tiếng Anh của bạn:" đang hiển thị trong Modal Trợ Lý Check Bài Viết
+    const labelEl = Array.from(document.querySelectorAll('label, p, div, span')).find(el => {
+      if (el.children.length > 0) return false;
+      const rect = el.getBoundingClientRect();
+      return rect.width > 0 && /Dán đoạn văn tiếng Anh của bạn/i.test((el.textContent || '').trim());
     });
 
-    const existingPanel = document.getElementById('azuWritingProPanel');
-    if (!writingHeader) {
-      if (existingPanel) existingPanel.remove();
-      return;
+    if (!labelEl || document.getElementById('azuWritingProToolbar')) return;
+
+    // Mở rộng chiều ngang của hộp thoại Modal Check Bài Viết cho thoáng đẹp
+    const modalCard = labelEl.closest('div[class*="max-w-"]');
+    if (modalCard) {
+      modalCard.classList.remove('max-w-lg', 'max-w-xl', 'max-w-2xl');
+      modalCard.classList.add('max-w-4xl');
     }
 
-    if (existingPanel) return;
-
-    const headerWrapper = writingHeader.closest('div.flex') || writingHeader.parentElement;
-    if (!headerWrapper || !headerWrapper.parentElement) return;
-
-    const panel = document.createElement('div');
-    panel.id = 'azuWritingProPanel';
-    panel.className = 'my-4 p-4 sm:p-5 rounded-2xl bg-slate-900 border border-slate-700/80 text-white space-y-4 shadow-xl';
-    panel.innerHTML = `
-      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
-        <div>
-          <h3 class="text-sm sm:text-base font-black text-indigo-300">Phòng Luyện Viết & Sửa Lỗi Chuyên Sâu</h3>
-          <p class="text-xs text-slate-400">Chấm chi tiết theo chuẩn C1 / BEC Vantage & HSK 3, trích xuất cụm từ hay vào Flashcard</p>
-        </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <select id="azuWritingExamMode" class="px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-xs font-bold text-white outline-none">
+    const toolbar = document.createElement('div');
+    toolbar.id = 'azuWritingProToolbar';
+    toolbar.className = 'mb-3 p-3 rounded-2xl bg-slate-900/90 border border-indigo-500/30 space-y-2.5';
+    toolbar.innerHTML = `
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-300">Chế độ chấm chuẩn thi:</span>
+          <select id="azuWritingExamMode" class="px-2.5 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-xs font-bold text-white outline-none">
             <option value="bec_memo">English — BEC Vantage (Memo / Email)</option>
             <option value="bec_proposal">English — BEC Vantage (Proposal / Report)</option>
             <option value="c1_essay">English — C1 Academic / TOEFL Essay</option>
             <option value="hsk3_writing">Tiếng Trung — HSK 3 (Đặt câu & Đoạn văn)</option>
           </select>
+        </div>
+        <div class="flex items-center gap-2">
           <button type="button" onclick="generateAzuWritingPrompt()" class="px-3 py-1.5 rounded-xl bg-indigo-600/30 hover:bg-indigo-600 border border-indigo-500/40 text-xs font-bold text-indigo-200 hover:text-white transition">
-            Gợi ý đề từ Flashcard
+            + Lấy đề từ Flashcards
+          </button>
+          <button type="button" id="azuProCheckBtn" onclick="runAzuProWritingCheck()" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-extrabold text-white shadow transition">
+            Chấm chuyên sâu & Lưu từ hay
           </button>
         </div>
       </div>
-
-      <div id="azuWritingPromptBox" class="hidden p-3 rounded-xl bg-indigo-950/50 border border-indigo-500/30 text-xs text-indigo-200 leading-relaxed"></div>
-
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div class="space-y-2">
-          <div class="flex items-center justify-between text-xs font-bold text-slate-300">
-            <span>Bài viết của bạn</span>
-            <span id="azuWritingWordCount" class="text-slate-400">0 từ / 0 ký tự</span>
-          </div>
-          <textarea id="azuWritingInput" rows="9" oninput="updateAzuWritingCounter()"
-            placeholder="Nhập bài viết tiếng Anh (Email, Memo, Proposal, Essay) hoặc đoạn văn tiếng Trung HSK 3 của bạn vào đây..."
-            class="w-full p-3.5 rounded-2xl bg-slate-950 border border-slate-700 focus:border-indigo-500 text-sm text-slate-100 leading-relaxed outline-none resize-y"></textarea>
-          <div class="flex justify-end">
-            <button type="button" id="azuRunWritingCheckBtn" onclick="runAzuProWritingCheck()"
-              class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-extrabold text-white shadow-lg transition">
-              Phân tích & Sửa lỗi chi tiết
-            </button>
-          </div>
-        </div>
-
-        <div class="space-y-2">
-          <div class="flex items-center justify-between text-xs font-bold text-emerald-300">
-            <span>Bản sửa lỗi & Nâng cấp từ vựng</span>
-            <span id="azuWritingScoreBadge" class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-400 text-[11px]">Chưa chấm</span>
-          </div>
-          <div id="azuWritingResultBox" class="min-h-[218px] max-h-[380px] overflow-y-auto p-3.5 rounded-2xl bg-slate-950/90 border border-slate-800 text-xs sm:text-sm text-slate-300 leading-relaxed space-y-3">
-            <div class="text-slate-500 italic">Kết quả phân tích lỗi ngữ pháp, gợi ý diễn đạt tự nhiên và danh sách từ vựng nâng cao sẽ hiển thị song song tại đây.</div>
-          </div>
-        </div>
-      </div>
+      <div id="azuWritingPromptBox" class="hidden p-2.5 rounded-xl bg-indigo-950/60 border border-indigo-500/30 text-xs text-indigo-200 leading-relaxed"></div>
+      <div id="azuWritingProResult" class="hidden max-h-60 overflow-y-auto p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs sm:text-sm text-slate-200 space-y-2.5"></div>
     `;
 
-    headerWrapper.parentElement.insertBefore(panel, headerWrapper.nextSibling);
+    labelEl.parentElement.insertBefore(toolbar, labelEl);
   }
-
-  window.updateAzuWritingCounter = function() {
-    const val = document.getElementById('azuWritingInput')?.value || '';
-    const words = val.trim() ? val.trim().split(/\s+/).length : 0;
-    const chars = val.length;
-    const el = document.getElementById('azuWritingWordCount');
-    if (el) el.textContent = `${words} từ / ${chars} ký tự`;
-  };
 
   window.generateAzuWritingPrompt = function() {
     const mode = document.getElementById('azuWritingExamMode')?.value || 'bec_memo';
@@ -402,7 +353,7 @@
     getDecks().forEach(d => (d.cards || []).forEach(c => allCards.push(c)));
     const sampleWords = allCards.sort(() => Math.random() - 0.5).slice(0, 4).map(c => c.word);
     const vocabHint = sampleWords.length > 0
-      ? `<div class="mt-1.5 text-amber-300 font-bold">Từ vựng gợi ý từ kho của bạn: ${sampleWords.join(' • ')}</div>`
+      ? `<div class="mt-1 text-amber-300 font-bold">Từ vựng gợi ý từ kho của bạn: ${sampleWords.join(' • ')}</div>`
       : '';
 
     const prompts = {
@@ -417,134 +368,16 @@
   };
 
   window.runAzuProWritingCheck = async function() {
-    const text = (document.getElementById('azuWritingInput')?.value || '').trim();
+    const toolbar = document.getElementById('azuWritingProToolbar');
+    const modalRoot = toolbar?.closest('div[class*="max-w-"]') || document;
+    const textarea = modalRoot.querySelector('textarea');
+    const text = (textarea?.value || '').trim();
+
     if (!text) {
-      if (typeof showToast === 'function') showToast('Bạn hãy nhập nội dung bài viết trước nhé!', 'error');
+      if (typeof showToast === 'function') showToast('Bạn hãy nhập bài viết vào ô bên dưới trước nhé!', 'error');
       return;
     }
 
     const mode = document.getElementById('azuWritingExamMode')?.value || 'bec_memo';
-    const btn = document.getElementById('azuRunWritingCheckBtn');
-    const out = document.getElementById('azuWritingResultBox');
-    const badge = document.getElementById('azuWritingScoreBadge');
-
-    btn.disabled = true;
-    btn.textContent = 'Đang phân tích bài viết...';
-    out.innerHTML = '<div class="text-indigo-300 animate-pulse">Đang kiểm tra ngữ pháp, văn phong và trích xuất từ vựng đắt giá...</div>';
-
-    const prompt = `Bạn là giám khảo chấm thi ${mode}. Hãy phân tích bài viết sau của học viên và trả về DUY NHẤT một chuỗi JSON hợp lệ (không bọc markdown \`\`\`) theo đúng cấu trúc:
-{
-  "score": "Điểm ước lượng (VD: Band B2+/C1 hoặc 8.5/10)",
-  "correctedText": "Toàn bộ bài viết đã được sửa hoàn chỉnh, tự nhiên và chuẩn văn phong thi",
-  "mistakes": [
-    { "wrong": "cụm từ sai trong bài", "fix": "cụm từ sửa đúng", "reason": "giải thích ngắn gọn bằng tiếng Việt" }
-  ],
-  "upgradeVocab": [
-    { "word": "từ/cụm từ hay nên học", "meaning": "nghĩa tiếng Việt ngắn gọn" }
-  ]
-}
-
-Bài viết của học viên:
-"""${text}"""`;
-
-    try {
-      let rawResponse = '';
-      if (typeof callGeminiAPI === 'function') {
-        rawResponse = await callGeminiAPI(prompt);
-      } else if (typeof generateAIResponse === 'function') {
-        rawResponse = await generateAIResponse(prompt);
-      } else {
-        throw new Error('Không tìm thấy hàm kết nối AI trên trang.');
-      }
-
-      const jsonStr = rawResponse.replace(/```json|```/gi, '').trim();
-      const data = JSON.parse(jsonStr);
-
-      if (badge) {
-        badge.textContent = data.score || 'Đã chấm';
-        badge.className = 'px-2.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 font-extrabold text-[11px]';
-      }
-
-      const mistakesHtml = (data.mistakes || []).length > 0
-        ? data.mistakes.map(m => `
-            <div class="p-2.5 rounded-xl bg-slate-900 border border-slate-800 space-y-1">
-              <div><span class="line-through text-rose-400">${m.wrong}</span> → <span class="text-emerald-400 font-bold">${m.fix}</span></div>
-              <div class="text-[11px] text-slate-400">${m.reason}</div>
-            </div>
-          `).join('')
-        : '<div class="text-emerald-400 text-xs">Không phát hiện lỗi ngữ pháp nghiêm trọng nào!</div>';
-
-      const vocabHtml = (data.upgradeVocab || []).map(v => `
-        <div class="flex items-center justify-between gap-2 p-2 rounded-xl bg-slate-900 border border-slate-800">
-          <div>
-            <span class="font-bold text-amber-300">${v.word}</span>
-            <span class="text-slate-400 text-xs"> — ${v.meaning}</span>
-          </div>
-          <button type="button" onclick="quickSaveWritingVocab('${v.word.replace(/'/g, "\\'")}', '${v.meaning.replace(/'/g, "\\'")}')"
-            class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-[11px] font-bold text-white shrink-0">
-            + Lưu thẻ
-          </button>
-        </div>
-      `).join('');
-
-      out.innerHTML = `
-        <div class="space-y-3">
-          <div>
-            <div class="text-[11px] font-extrabold uppercase text-emerald-400 mb-1">1. Bản sửa hoàn chỉnh:</div>
-            <div class="p-3 rounded-xl bg-emerald-950/30 border border-emerald-500/30 text-slate-100 whitespace-pre-wrap select-text">${data.correctedText || ''}</div>
-          </div>
-          <div>
-            <div class="text-[11px] font-extrabold uppercase text-rose-400 mb-1">2. Chi tiết lỗi cần khắc phục:</div>
-            <div class="space-y-1.5">${mistakesHtml}</div>
-          </div>
-          ${vocabHtml ? `
-            <div>
-              <div class="text-[11px] font-extrabold uppercase text-amber-400 mb-1">3. Cụm từ nâng cấp (Lưu vào Flashcards):</div>
-              <div class="space-y-1.5">${vocabHtml}</div>
-            </div>
-          ` : ''}
-        </div>
-      `;
-    } catch (err) {
-      out.innerHTML = `<div class="text-rose-400 text-xs">Chưa thể phân tích tự động (${err.message}).</div>`;
-    } finally {
-      btn.disabled = false;
-      btn.textContent = 'Phân tích & Sửa lỗi chi tiết';
-    }
-  };
-
-  window.quickSaveWritingVocab = async function(word, meaning) {
-    const decks = getDecks();
-    if (decks.length === 0) return;
-    const targetDeckId = localStorage.getItem('azu_last_selected_deck_id') || decks[0].id;
-    const deck = decks.find(d => d.id === targetDeckId) || decks[0];
-    deck.cards = deck.cards || [];
-    deck.cards.unshift({
-      word,
-      meaning,
-      srs: { reps: 0, interval: 0, ease: 2.5, dueAt: Date.now() }
-    });
-    await persistDecks();
-    if (typeof showToast === 'function') showToast(`Đã lưu "${word}" vào bộ ${deck.name}!`);
-  };
-
-  // =========================================================================
-  // KHỞI TẠO & THEO DÕI CHUYỂN TAB ĐỂ GẮN ĐÚNG VỊ TRÍ
-  // =========================================================================
-  function syncUpgrades() {
-    refreshDueBadges();
-    injectWritingProStudio();
-  }
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', syncUpgrades);
-  } else {
-    syncUpgrades();
-  }
-
-  document.addEventListener('click', (e) => {
-    if (e.target.closest('aside button, nav button, main button, a')) {
-      setTimeout(syncUpgrades, 150);
-    }
-  });
-})();
+    const btn = document.getElementById('azuProCheckBtn');
+    const out = document.getElement
