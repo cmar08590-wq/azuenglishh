@@ -606,4 +606,62 @@
       setTimeout(bindNativeFlashcardSwipeIfPresent, 150);
     }
   });
+  // =========================================================================
+  // PHẦN 3: BỘ DỊCH MARKDOWN SANG HTML CHO KHUNG CHAT "TRỢ LÝ HỌC TẬP AZU"
+  // =========================================================================
+  function formatAzuChatMarkdown(rawText) {
+    // 1. Escape ký tự HTML nguy hiểm trước
+    let html = rawText
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+
+    // 2. Chuyển bảng Markdown (| a | b |) thành các dòng dễ đọc trong khung chat nhỏ
+    html = html
+      .replace(/^\|[\s\-:|]+\|$/gm, '') // Xóa dòng kẻ |---|---|
+      .replace(/^\|(.+)\|$/gm, (_, row) => {
+        const cells = row.split('|').map(c => c.trim()).filter(Boolean);
+        return '• ' + cells.join(' — ');
+      });
+
+    // 3. Dịch tiêu đề (###), in đậm (**...**), in nghiêng (*...*), code (`...`) và xuống dòng
+    html = html
+      .replace(/^###\s+(.+)$/gm, '<div class="font-black text-amber-300 mt-2 mb-1">$1</div>')
+      .replace(/^##\s+(.+)$/gm, '<div class="font-black text-indigo-300 text-sm mt-2 mb-1">$1</div>')
+      .replace(/\*\*(.+?)\*\*/g, '<strong class="text-white font-bold">$1</strong>')
+      .replace(/\*(.+?)\*/g, '<em class="text-amber-200">$1</em>')
+      .replace(/`([^`]+)`/g, '<code class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 text-xs">$1</code>')
+      .replace(/^[\-\*]\s+(.+)$/gm, '<div class="pl-3 relative before:content-[\'•\'] before:absolute before:left-0 before:text-indigo-400">$1</div>')
+      .replace(/\n{2,}/g, '<div class="h-2"></div>')
+      .replace(/\n/g, '<br>');
+
+    return html;
+  }
+
+  function upgradeChatBubbles() {
+    const chatHeader = Array.from(document.querySelectorAll('div, span, h3, h4')).find(
+      el => el.children.length === 0 && /Trợ Lý Học Tập AZU/i.test((el.textContent || '').trim())
+    );
+    const chatBox = chatHeader?.closest('div[class*="fixed"]');
+    if (!chatBox) return;
+
+    // Tìm các bong bóng tin nhắn của AI còn chứa ký hiệu thô ** hoặc |---|
+    chatBox.querySelectorAll('div, p').forEach(bubble => {
+      if (bubble.dataset.mdParsed === '1') return;
+      if (bubble.querySelector('input, textarea, button')) return;
+      const txt = bubble.textContent || '';
+      if (/\*\*.+?\*\*|\|---|\| .+ \|/.test(txt) && txt.length > 15) {
+        bubble.dataset.mdParsed = '1';
+        bubble.innerHTML = formatAzuChatMarkdown(txt);
+      }
+    });
+  }
+
+  // Kiểm tra nhẹ mỗi khi bấm nút gửi tin nhắn hoặc nhấn Enter trong khung chat
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('button')) setTimeout(upgradeChatBubbles, 1500);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') setTimeout(upgradeChatBubbles, 1500);
+  });
 })();
