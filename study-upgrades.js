@@ -2,10 +2,8 @@
   if (window.__azuStudyUpgradesLoaded) return;
   window.__azuStudyUpgradesLoaded = true;
 
-  // =========================================================================
-  // PHẦN 1: LỊCH ÔN TẬP NGẮT QUÃNG (SRS) TRONG MODAL FLASHCARDS
-  // =========================================================================
   const DAY_MS = 24 * 60 * 60 * 1000;
+  let cachedDueCount = null;
 
   function getDecks() {
     if (typeof flashcardDecks !== 'undefined' && Array.isArray(flashcardDecks)) {
@@ -19,6 +17,7 @@
   }
 
   async function persistDecks() {
+    cachedDueCount = null;
     const decks = getDecks();
     try {
       localStorage.setItem('azu_flashcard_decks', JSON.stringify(decks));
@@ -28,7 +27,7 @@
         if (uid) await saveDataToCloud(uid);
       }
     } catch (e) {}
-    refreshDueBadges();
+    updateSidebarBadgeOnly();
   }
 
   function isCardDueToday(card) {
@@ -40,14 +39,17 @@
   function getDueCards(deckId) {
     const decks = getDecks();
     const list = [];
-    decks.forEach(d => {
-      if (deckId && d.id !== deckId) return;
-      (d.cards || []).forEach((c, idx) => {
-        if (isCardDueToday(c)) {
-          list.push({ deckId: d.id, deckName: d.name, cardIndex: idx, card: c });
+    for (let i = 0; i < decks.length; i++) {
+      const d = decks[i];
+      if (deckId && d.id !== deckId) continue;
+      const cards = d.cards || [];
+      for (let j = 0; j < cards.length; j++) {
+        if (isCardDueToday(cards[j])) {
+          list.push({ deckId: d.id, deckName: d.name, cardIndex: j, card: cards[j] });
         }
-      });
-    });
+      }
+    }
+    if (!deckId) cachedDueCount = list.length;
     return list;
   }
 
@@ -85,10 +87,11 @@
 
   window.azuMarkWordForSrsReview = function(wordText) {
     if (!wordText) return;
+    const target = wordText.trim().toLowerCase();
     let changed = false;
     getDecks().forEach(d => {
       (d.cards || []).forEach(c => {
-        if (c.word && c.word.trim().toLowerCase() === wordText.trim().toLowerCase()) {
+        if (c.word && c.word.trim().toLowerCase() === target) {
           c.srs = c.srs || { reps: 0, interval: 0, ease: 2.5 };
           c.srs.dueAt = Date.now() - 1000;
           changed = true;
@@ -98,71 +101,104 @@
     if (changed) persistDecks();
   };
 
-  function refreshDueBadges() {
-    const dueCount = getDueCards('').length;
-
-    // 1. Huy hiệu trên nút "Flashcards Từ Vựng" ở menu trái
-    const sideBtns = Array.from(document.querySelectorAll('aside button, nav button, aside a, nav a'));
-    const fcSideBtn = sideBtns.find(el => /Flashcards/i.test(el.textContent || ''));
-    if (fcSideBtn) {
-      let badge = document.getElementById('azuSrsSidebarBadge');
-      if (!badge) {
-        badge = document.createElement('span');
-        badge.id = 'azuSrsSidebarBadge';
-        fcSideBtn.appendChild(badge);
-      }
-      const nextText = dueCount > 0 ? String(dueCount) : '✓';
-      if (badge.textContent !== nextText) {
-        badge.textContent = nextText;
+  function updateSidebarBadgeOnly() {
+    const dueCount = cachedDueCount !== null ? cachedDueCount : getDueCards('').length;
+    const sideBtns = document.querySelectorAll('aside button, nav button, aside a, nav a');
+    for (let i = 0; i < sideBtns.length; i++) {
+      const el = sideBtns[i];
+      if (/Flashcards/i.test(el.textContent || '')) {
+        let badge = document.getElementById('azuSrsSidebarBadge');
+        if (!badge) {
+          badge = document.createElement('span');
+          badge.id = 'azuSrsSidebarBadge';
+          el.appendChild(badge);
+        }
+        badge.textContent = dueCount > 0 ? String(dueCount) : '✓';
         badge.className = dueCount > 0
           ? 'ml-auto px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-500 text-white shrink-0'
           : 'ml-auto px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 shrink-0';
+        break;
       }
     }
-
-    // 2. Chỉ chèn vào Modal Flashcards nếu Modal đang mở
-    injectSrsBannerInFlashcardModal(dueCount);
   }
 
-  function injectSrsBannerInFlashcardModal(dueCount) {
-    const promptEl = Array.from(document.querySelectorAll('p, div, span, label')).find(el => {
-      if (el.children.length > 0) return false;
-      const rect = el.getBoundingClientRect();
-      return rect.width > 0 && /Chọn một bộ thẻ để học/i.test((el.textContent || '').trim());
-    });
+  function tryInjectFlashcardBanner() {
+    if (document.getElementById('azuSrsFlashcardBanner')) return;
+    const candidates = document.querySelectorAll('p, div, span');
+    for (let i = 0; i < candidates.length; i++) {
+      const el = candidates[i];
+      if (el.children.length === 0 && /Chọn một bộ thẻ để học/i.test((el.textContent || '').trim())) {
+        const topBarRow = el.parentElement;
+        if (!topBarRow || !topBarRow.parentElement) return;
+        const dueCount = cachedDueCount !== null ? cachedDueCount : getDueCards('').length;
 
-    if (!promptEl) return;
-
-    const topBarRow = promptEl.parentElement;
-    if (!topBarRow || !topBarRow.parentElement) return;
-
-    let banner = document.getElementById('azuSrsFlashcardBanner');
-    if (!banner) {
-      banner = document.createElement('div');
-      banner.id = 'azuSrsFlashcardBanner';
-      banner.className = 'mb-4 p-3 rounded-2xl bg-gradient-to-r from-indigo-950/90 via-slate-900 to-rose-950/60 border border-indigo-500/30 flex flex-wrap items-center justify-between gap-2.5';
-      topBarRow.parentElement.insertBefore(banner, topBarRow);
-    }
-
-    if (banner.dataset.lastCount === String(dueCount)) return;
-    banner.dataset.lastCount = String(dueCount);
-
-    banner.innerHTML = `
-      <div class="flex items-center gap-2.5">
-        <div class="w-9 h-9 rounded-xl bg-rose-500/20 border border-rose-500/40 flex items-center justify-center text-rose-300 font-black text-xs shrink-0">
-          ${dueCount}
-        </div>
-        <div>
-          <div class="text-xs font-black text-white">
-            Lịch Ôn Ngắt Quãng: <span class="text-rose-400">${dueCount} thẻ cần ôn hôm nay</span>
+        const banner = document.createElement('div');
+        banner.id = 'azuSrsFlashcardBanner';
+        banner.className = 'mb-4 p-3 rounded-2xl bg-gradient-to-r from-indigo-950/90 via-slate-900 to-rose-950/60 border border-indigo-500/30 flex flex-wrap items-center justify-between gap-2.5';
+        banner.innerHTML = `
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-rose-500/20 border border-rose-500/40 flex items-center justify-center text-rose-300 font-black text-xs shrink-0">
+              ${dueCount}
+            </div>
+            <div>
+              <div class="text-xs font-black text-white">
+                Lịch Ôn Ngắt Quãng: <span class="text-rose-400">${dueCount} thẻ cần ôn hôm nay</span>
+              </div>
+              <div class="text-[10px] text-slate-400">Tự tính lịch lặp lại theo mức độ nhớ</div>
+            </div>
           </div>
-          <div class="text-[10px] text-slate-400">Tự tính lịch lặp lại theo mức độ nhớ</div>
-        </div>
-      </div>
-      <button type="button" onclick="openAzuSrsReviewModal('')" class="px-3.5 py-1.5 rounded-xl ${dueCount > 0 ? 'bg-rose-600 hover:bg-rose-500 text-white shadow' : 'bg-emerald-600/30 text-emerald-300 border border-emerald-500/40'} text-xs font-extrabold transition">
-        ${dueCount > 0 ? 'Ôn ngay (' + dueCount + ')' : 'Đã xong hôm nay ✓'}
-      </button>
-    `;
+          <button type="button" onclick="openAzuSrsReviewModal('')" class="px-3.5 py-1.5 rounded-xl ${dueCount > 0 ? 'bg-rose-600 hover:bg-rose-500 text-white shadow' : 'bg-emerald-600/30 text-emerald-300 border border-emerald-500/40'} text-xs font-extrabold transition">
+            ${dueCount > 0 ? 'Ôn ngay (' + dueCount + ')' : 'Đã xong hôm nay ✓'}
+          </button>
+        `;
+        topBarRow.parentElement.insertBefore(banner, topBarRow);
+        break;
+      }
+    }
+  }
+
+  function tryInjectWritingToolbar() {
+    if (document.getElementById('azuWritingProToolbar')) return;
+    const candidates = document.querySelectorAll('label, p, div, span');
+    for (let i = 0; i < candidates.length; i++) {
+      const el = candidates[i];
+      if (el.children.length === 0 && /Dán đoạn văn tiếng Anh của bạn/i.test((el.textContent || '').trim())) {
+        const modalCard = el.closest('div[class*="max-w-"]');
+        if (modalCard) {
+          modalCard.classList.remove('max-w-lg', 'max-w-xl', 'max-w-2xl');
+          modalCard.classList.add('max-w-4xl');
+        }
+
+        const toolbar = document.createElement('div');
+        toolbar.id = 'azuWritingProToolbar';
+        toolbar.className = 'mb-3 p-3 rounded-2xl bg-slate-900/90 border border-indigo-500/30 space-y-2.5';
+        toolbar.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-300">Chế độ chấm chuẩn thi:</span>
+              <select id="azuWritingExamMode" class="px-2.5 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-xs font-bold text-white outline-none">
+                <option value="bec_memo">English — BEC Vantage (Memo / Email)</option>
+                <option value="bec_proposal">English — BEC Vantage (Proposal / Report)</option>
+                <option value="c1_essay">English — C1 Academic / TOEFL Essay</option>
+                <option value="hsk3_writing">Tiếng Trung — HSK 3 (Đặt câu & Đoạn văn)</option>
+              </select>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="generateAzuWritingPrompt()" class="px-3 py-1.5 rounded-xl bg-indigo-600/30 hover:bg-indigo-600 border border-indigo-500/40 text-xs font-bold text-indigo-200 hover:text-white transition">
+                + Lấy đề từ Flashcards
+              </button>
+              <button type="button" id="azuProCheckBtn" onclick="runAzuProWritingCheck()" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-extrabold text-white shadow transition">
+                Chấm chuyên sâu & Lưu từ hay
+              </button>
+            </div>
+          </div>
+          <div id="azuWritingPromptBox" class="hidden p-2.5 rounded-xl bg-indigo-950/60 border border-indigo-500/30 text-xs text-indigo-200 leading-relaxed"></div>
+          <div id="azuWritingProResult" class="hidden max-h-60 overflow-y-auto p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs sm:text-sm text-slate-200 space-y-2.5"></div>
+        `;
+        el.parentElement.insertBefore(toolbar, el);
+        break;
+      }
+    }
   }
 
   window.openAzuSrsReviewModal = function(deckId) {
@@ -221,7 +257,7 @@
             <div class="text-xs font-extrabold text-slate-300">
               Bộ: <span class="text-indigo-400">${item.deckName}</span> • Còn lại: <span class="text-rose-400 font-black">${queue.length}</span> thẻ
             </div>
-            <button type="button" onclick="document.getElementById('azuSrsReviewModal')?.remove(); refreshAzuSrs();" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-rose-600 text-slate-300 hover:text-white flex items-center justify-center text-xs">
+            <button type="button" onclick="document.getElementById('azuSrsReviewModal')?.remove();" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-rose-600 text-slate-300 hover:text-white flex items-center justify-center text-xs">
               <i class="fa-solid fa-xmark"></i>
             </button>
           </div>
@@ -296,58 +332,6 @@
     speak(queue[0]?.card?.word);
     renderCurrent();
   };
-
-  window.refreshAzuSrs = refreshDueBadges;
-
-  // =========================================================================
-  // PHẦN 2: NÂNG CẤP TRỰC TIẾP BÊN TRONG MODAL "TRỢ LÝ CHECK BÀI VIẾT"
-  // =========================================================================
-  function injectWritingProStudio() {
-    if (document.getElementById('azuWritingProToolbar')) return;
-
-    const labelEl = Array.from(document.querySelectorAll('label, p, div, span')).find(el => {
-      if (el.children.length > 0) return false;
-      const rect = el.getBoundingClientRect();
-      return rect.width > 0 && /Dán đoạn văn tiếng Anh của bạn/i.test((el.textContent || '').trim());
-    });
-
-    if (!labelEl) return;
-
-    const modalCard = labelEl.closest('div[class*="max-w-"]');
-    if (modalCard) {
-      modalCard.classList.remove('max-w-lg', 'max-w-xl', 'max-w-2xl');
-      modalCard.classList.add('max-w-4xl');
-    }
-
-    const toolbar = document.createElement('div');
-    toolbar.id = 'azuWritingProToolbar';
-    toolbar.className = 'mb-3 p-3 rounded-2xl bg-slate-900/90 border border-indigo-500/30 space-y-2.5';
-    toolbar.innerHTML = `
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center gap-2">
-          <span class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-300">Chế độ chấm chuẩn thi:</span>
-          <select id="azuWritingExamMode" class="px-2.5 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-xs font-bold text-white outline-none">
-            <option value="bec_memo">English — BEC Vantage (Memo / Email)</option>
-            <option value="bec_proposal">English — BEC Vantage (Proposal / Report)</option>
-            <option value="c1_essay">English — C1 Academic / TOEFL Essay</option>
-            <option value="hsk3_writing">Tiếng Trung — HSK 3 (Đặt câu & Đoạn văn)</option>
-          </select>
-        </div>
-        <div class="flex items-center gap-2">
-          <button type="button" onclick="generateAzuWritingPrompt()" class="px-3 py-1.5 rounded-xl bg-indigo-600/30 hover:bg-indigo-600 border border-indigo-500/40 text-xs font-bold text-indigo-200 hover:text-white transition">
-            + Lấy đề từ Flashcards
-          </button>
-          <button type="button" id="azuProCheckBtn" onclick="runAzuProWritingCheck()" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-extrabold text-white shadow transition">
-            Chấm chuyên sâu & Lưu từ hay
-          </button>
-        </div>
-      </div>
-      <div id="azuWritingPromptBox" class="hidden p-2.5 rounded-xl bg-indigo-950/60 border border-indigo-500/30 text-xs text-indigo-200 leading-relaxed"></div>
-      <div id="azuWritingProResult" class="hidden max-h-60 overflow-y-auto p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs sm:text-sm text-slate-200 space-y-2.5"></div>
-    `;
-
-    labelEl.parentElement.insertBefore(toolbar, labelEl);
-  }
 
   window.generateAzuWritingPrompt = function() {
     const mode = document.getElementById('azuWritingExamMode')?.value || 'bec_memo';
@@ -455,7 +439,7 @@
         ${vocabHtml ? '<div><div class="text-[11px] font-extrabold uppercase text-amber-400 mb-1">3. Cụm từ nâng cấp (Lưu vào Flashcards):</div><div class="space-y-1">' + vocabHtml + '</div></div>' : ''}
       `;
     } catch (err) {
-      out.innerHTML = '<div class="text-rose-400 text-xs">Chưa thể phân tích tự động (' + err.message + '). Bạn vẫn có thể dùng nút "Phân Tích & Sửa Lỗi" tím bên dưới.</div>';
+      out.innerHTML = '<div class="text-rose-400 text-xs">Chưa thể phân tích tự động (' + err.message + ').</div>';
     } finally {
       btn.disabled = false;
       btn.textContent = 'Chấm chuyên sâu & Lưu từ hay';
@@ -477,23 +461,19 @@
     if (typeof showToast === 'function') showToast('Đã lưu "' + word + '" vào bộ ' + deck.name + '!');
   };
 
-  // =========================================================================
-  // CHẠY NHẸ NHÀNG KHI TẢI TRANG VÀ SAU KHI CLICK MỞ MODAL (KHÔNG DÙNG OBSERVER)
-  // =========================================================================
-  function syncUpgrades() {
-    refreshDueBadges();
-    injectWritingProStudio();
-  }
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => setTimeout(syncUpgrades, 400));
-  } else {
-    setTimeout(syncUpgrades, 400);
-  }
+  // Chỉ chạy 1 lần lúc khởi động trang (sau 1 giây) và chỉ kiểm tra khi người dùng bấm mở Flashcards hoặc Check Bài
+  window.addEventListener('load', () => {
+    setTimeout(updateSidebarBadgeOnly, 1000);
+  });
 
   document.addEventListener('click', (e) => {
-    if (e.target.closest('button, a, [onclick]')) {
-      setTimeout(syncUpgrades, 120);
+    const trigger = e.target.closest('button, a, [onclick]');
+    if (!trigger) return;
+    const label = trigger.textContent || '';
+    if (/Flashcard/i.test(label)) {
+      setTimeout(tryInjectFlashcardBanner, 120);
+    } else if (/Viết|Check/i.test(label)) {
+      setTimeout(tryInjectWritingToolbar, 120);
     }
   });
 })();
