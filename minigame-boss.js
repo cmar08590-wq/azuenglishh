@@ -163,22 +163,39 @@
     } catch (e) {}
   }
 
-  // 3. Nút nổi mở nhanh Khu Vực Minigame (góc dưới bên trái)
-  function injectFloatingLauncher() {
-    if (document.getElementById('azuMinigameFloatBtn')) return;
-    const btn = document.createElement('button');
-    btn.id = 'azuMinigameFloatBtn';
-    btn.type = 'button';
-    btn.onclick = () => window.openAzuMinigameHub();
-    btn.className = 'fixed bottom-20 sm:bottom-6 left-4 z-[9990] flex items-center gap-2 px-3.5 py-2.5 rounded-full bg-gradient-to-r from-rose-600 via-amber-600 to-orange-500 text-white font-extrabold text-xs shadow-lg shadow-rose-900/50 border border-amber-300/40 hover:scale-105 active:scale-95 transition-all';
-    btn.innerHTML = '<span class="text-base">⚔️</span> <span>Đấu Boss & Săn Chữ</span>';
-    document.body.appendChild(btn);
+  // 3. Chèn mục "Đấu Boss & Săn Chữ" thẳng vào MENU TRUNG TÂM ở thanh bên trái cho gọn gàng
+  function injectSidebarMenuItem() {
+    if (document.getElementById('azuMinigameSidebarBtn')) return;
+
+    // Tìm mục "Tra Từ Điển" hoặc "Flashcards Từ Vựng" trong thanh menu trái để chèn ngay bên dưới
+    const allButtons = Array.from(document.querySelectorAll('aside button, nav button, aside a, nav a'));
+    const anchorBtn = allButtons.find(el => /Tra Từ Điển|Flashcards Từ Vựng/i.test(el.textContent || ''));
+
+    if (anchorBtn && anchorBtn.parentElement) {
+      const menuBtn = document.createElement('button');
+      menuBtn.id = 'azuMinigameSidebarBtn';
+      menuBtn.type = 'button';
+      menuBtn.onclick = () => {
+        if (typeof window.openAzuMinigameHub === 'function') window.openAzuMinigameHub();
+      };
+      // Kế thừa class giao diện của nút menu bên trái để đồng bộ hoàn toàn
+      menuBtn.className = anchorBtn.className
+        .replace(/bg-[a-z]+-\d+(\/\d+)?/g, '')
+        .replace(/text-[a-z]+-\d+/g, '')
+        + ' text-amber-300 hover:bg-rose-500/15 hover:text-amber-200 transition-all';
+
+      menuBtn.innerHTML = `
+        <span class="w-5 text-center text-base">⚔️</span>
+        <span class="font-bold">Đấu Boss & Săn Chữ</span>
+      `;
+      anchorBtn.parentElement.insertBefore(menuBtn, anchorBtn.nextSibling);
+    }
   }
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', injectFloatingLauncher);
+    document.addEventListener('DOMContentLoaded', injectSidebarMenuItem);
   } else {
-    injectFloatingLauncher();
+    injectSidebarMenuItem();
   }
 
   // 4. Tạo Modal chính
