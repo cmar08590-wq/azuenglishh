@@ -3,7 +3,7 @@
   window.__azuStudyUpgradesLoaded = true;
 
   // =========================================================================
-  // PHẦN 1: HỆ THỐNG LỊCH ÔN TẬP NGẮT QUÃNG (SRS - SM2) TRONG MODAL FLASHCARDS
+  // PHẦN 1: LỊCH ÔN TẬP NGẮT QUÃNG (SRS) TRONG MODAL FLASHCARDS
   // =========================================================================
   const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -37,7 +37,7 @@
     return card.srs.dueAt <= Date.now();
   }
 
-  function getDueCards(deckId = '') {
+  function getDueCards(deckId) {
     const decks = getDecks();
     const list = [];
     decks.forEach(d => {
@@ -99,9 +99,9 @@
   };
 
   function refreshDueBadges() {
-    const dueCount = getDueCards().length;
+    const dueCount = getDueCards('').length;
 
-    // 1. Huy hiệu trên nút "Flashcards Từ Vựng" ở thanh menu bên trái
+    // 1. Huy hiệu số thẻ cần ôn trên nút "Flashcards Từ Vựng" ở thanh menu trái
     const sideBtns = Array.from(document.querySelectorAll('aside button, nav button, aside a, nav a'));
     const fcSideBtn = sideBtns.find(el => /Flashcards/i.test(el.textContent || ''));
     if (fcSideBtn) {
@@ -111,18 +111,17 @@
         badge.id = 'azuSrsSidebarBadge';
         fcSideBtn.appendChild(badge);
       }
-      badge.textContent = dueCount > 0 ? `${dueCount}` : '✓';
+      badge.textContent = dueCount > 0 ? String(dueCount) : '✓';
       badge.className = dueCount > 0
         ? 'ml-auto px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-500 text-white shrink-0'
         : 'ml-auto px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 shrink-0';
     }
 
-    // 2. Chèn thẳng vào bên trong Modal "Flashcards" đang mở
+    // 2. Chèn thanh SRS vào bên trong Modal Flashcards đang mở
     injectSrsBannerInFlashcardModal(dueCount);
   }
 
   function injectSrsBannerInFlashcardModal(dueCount) {
-    // Tìm phần tử chữ "Chọn một bộ thẻ để học:" nằm bên trong hộp thoại Flashcards
     const promptEl = Array.from(document.querySelectorAll('p, div, span, label')).find(el => {
       if (el.children.length > 0) return false;
       const rect = el.getBoundingClientRect();
@@ -131,7 +130,6 @@
 
     if (!promptEl) return;
 
-    // Khung hàng ngang chứa chữ "Chọn một bộ thẻ để học:" và nút "+ Tạo bộ mới"
     const topBarRow = promptEl.parentElement;
     if (!topBarRow || !topBarRow.parentElement) return;
 
@@ -152,21 +150,19 @@
           <div class="text-xs font-black text-white">
             Lịch Ôn Ngắt Quãng: <span class="text-rose-400">${dueCount} thẻ cần ôn hôm nay</span>
           </div>
-          <div class="text-[10px] text-slate-400">
-            Tự tính lịch lặp lại theo mức độ nhớ
-          </div>
+          <div class="text-[10px] text-slate-400">Tự tính lịch lặp lại theo mức độ nhớ</div>
         </div>
       </div>
-      <button type="button" onclick="openAzuSrsReviewModal()" class="px-3.5 py-1.5 rounded-xl ${dueCount > 0 ? 'bg-rose-600 hover:bg-rose-500 text-white shadow' : 'bg-emerald-600/30 text-emerald-300 border border-emerald-500/40'} text-xs font-extrabold transition">
-        ${dueCount > 0 ? `Ôn ngay (${dueCount})` : 'Đã xong hôm nay ✓'}
+      <button type="button" onclick="openAzuSrsReviewModal('')" class="px-3.5 py-1.5 rounded-xl ${dueCount > 0 ? 'bg-rose-600 hover:bg-rose-500 text-white shadow' : 'bg-emerald-600/30 text-emerald-300 border border-emerald-500/40'} text-xs font-extrabold transition">
+        ${dueCount > 0 ? 'Ôn ngay (' + dueCount + ')' : 'Đã xong hôm nay ✓'}
       </button>
     `;
   }
 
-  window.openAzuSrsReviewModal = function(deckId = '') {
-    let queue = getDueCards(deckId);
+  window.openAzuSrsReviewModal = function(deckId) {
+    let queue = getDueCards(deckId || '');
     if (queue.length === 0) {
-      if (typeof showToast === 'function') showToast('Tuyệt vời! Bạn đã ôn hết toàn bộ thẻ đến hạn hôm nay.');
+      if (typeof showToast === 'function') showToast('Bạn đã ôn hết toàn bộ thẻ đến hạn hôm nay.');
       return;
     }
 
@@ -198,7 +194,7 @@
         modal.innerHTML = `
           <div class="w-full max-w-md bg-slate-900 border border-emerald-500/40 rounded-3xl p-6 text-center text-white space-y-4 shadow-2xl">
             <div class="text-3xl font-black text-emerald-400">HOÀN THÀNH!</div>
-            <p class="text-sm text-slate-300">Bạn vừa hoàn tất <strong>${reviewedCount}</strong> thẻ ôn tập theo lịch SRS hôm nay.</p>
+            <p class="text-sm text-slate-300">Bạn vừa hoàn tất <strong>${reviewedCount}</strong> thẻ ôn tập hôm nay.</p>
             <button type="button" onclick="document.getElementById('azuSrsReviewModal')?.remove()" class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-extrabold text-white">
               Quay lại Flashcards
             </button>
@@ -210,6 +206,8 @@
       const item = queue[0];
       const c = item.card;
       const curInterval = c.srs?.interval || 0;
+      const goodDays = curInterval <= 1 ? '3 ngày' : Math.round(curInterval * 2.5) + ' ngày';
+      const easyDays = curInterval <= 1 ? '5 ngày' : Math.round(curInterval * 3.2) + ' ngày';
 
       modal.innerHTML = `
         <div class="w-full max-w-lg bg-slate-900 border border-slate-700 rounded-3xl overflow-hidden text-white shadow-2xl">
@@ -233,11 +231,12 @@
                   <i class="fa-solid fa-volume-high"></i>
                 </button>
               </div>
-              ${c.pinyin ? `<div class="text-sm font-bold text-amber-400 mt-1">[ ${c.pinyin} ]</div>` : ''}
+              ${c.pinyin ? '<div class="text-sm font-bold text-amber-400 mt-1">[ ' + c.pinyin + ' ]</div>' : ''}
 
               ${flipped ? `
                 <div class="w-full border-t border-slate-700 my-4"></div>
-                <div class="text-lg font-extrabold text-emerald-300">${c.meaning}</div>${c.example ? `<div class="text-xs text-slate-300 italic mt-2">"${c.example}"</div>` : ''}
+                <div class="text-lg font-extrabold text-emerald-300">${c.meaning}</div>
+                ${c.example ? '<div class="text-xs text-slate-300 italic mt-2">"' + c.example + '"</div>' : ''}
               ` : ''}
             </div>
 
@@ -257,11 +256,11 @@
                 </button>
                 <button type="button" onclick="window.__rateAzuSrsCard('good')" class="p-2.5 rounded-xl bg-emerald-950/80 hover:bg-emerald-600 border border-emerald-500/40 text-center transition">
                   <div class="text-xs font-black text-emerald-300">Nhớ</div>
-                  <div class="text-[10px] text-slate-400">${curInterval <= 1 ? '3 ngày' : Math.round(curInterval * 2.5) + ' ngày'}</div>
+                  <div class="text-[10px] text-slate-400">${goodDays}</div>
                 </button>
                 <button type="button" onclick="window.__rateAzuSrsCard('easy')" class="p-2.5 rounded-xl bg-cyan-950/80 hover:bg-cyan-600 border border-cyan-500/40 text-center transition">
                   <div class="text-xs font-black text-cyan-300">Dễ</div>
-                  <div class="text-[10px] text-slate-400">${curInterval <= 1 ? '5 ngày' : Math.round(curInterval * 3.2) + ' ngày'}</div>
+                  <div class="text-[10px] text-slate-400">${easyDays}</div>
                 </button>
               </div>
             `}
@@ -298,7 +297,6 @@
   // PHẦN 2: NÂNG CẤP TRỰC TIẾP BÊN TRONG MODAL "TRỢ LÝ CHECK BÀI VIẾT"
   // =========================================================================
   function injectWritingProStudio() {
-    // Tìm nhãn "Dán đoạn văn tiếng Anh của bạn:" đang hiển thị trong Modal Trợ Lý Check Bài Viết
     const labelEl = Array.from(document.querySelectorAll('label, p, div, span')).find(el => {
       if (el.children.length > 0) return false;
       const rect = el.getBoundingClientRect();
@@ -307,7 +305,6 @@
 
     if (!labelEl || document.getElementById('azuWritingProToolbar')) return;
 
-    // Mở rộng chiều ngang của hộp thoại Modal Check Bài Viết cho thoáng đẹp
     const modalCard = labelEl.closest('div[class*="max-w-"]');
     if (modalCard) {
       modalCard.classList.remove('max-w-lg', 'max-w-xl', 'max-w-2xl');
@@ -353,7 +350,7 @@
     getDecks().forEach(d => (d.cards || []).forEach(c => allCards.push(c)));
     const sampleWords = allCards.sort(() => Math.random() - 0.5).slice(0, 4).map(c => c.word);
     const vocabHint = sampleWords.length > 0
-      ? `<div class="mt-1 text-amber-300 font-bold">Từ vựng gợi ý từ kho của bạn: ${sampleWords.join(' • ')}</div>`
+      ? '<div class="mt-1 text-amber-300 font-bold">Từ vựng gợi ý từ kho của bạn: ' + sampleWords.join(' • ') + '</div>'
       : '';
 
     const prompts = {
@@ -380,4 +377,114 @@
 
     const mode = document.getElementById('azuWritingExamMode')?.value || 'bec_memo';
     const btn = document.getElementById('azuProCheckBtn');
-    const out = document.getElement
+    const out = document.getElementById('azuWritingProResult');
+
+    btn.disabled = true;
+    btn.textContent = 'Đang phân tích...';
+    out.classList.remove('hidden');
+    out.innerHTML = '<div class="text-indigo-300 animate-pulse">Đang kiểm tra ngữ pháp, văn phong và trích xuất từ vựng đắt giá...</div>';
+
+    const prompt = 'Bạn là giám khảo chấm thi ' + mode + '. Hãy phân tích bài viết sau của học viên và trả về DUY NHẤT một chuỗi JSON hợp lệ (không bọc markdown) theo đúng cấu trúc:\n' +
+      '{\n' +
+      '  "score": "Điểm ước lượng (VD: Band B2+/C1 hoặc 8.5/10)",\n' +
+      '  "correctedText": "Toàn bộ bài viết đã được sửa hoàn chỉnh, tự nhiên và chuẩn văn phong thi",\n' +
+      '  "mistakes": [ { "wrong": "cụm từ sai", "fix": "cụm từ sửa đúng", "reason": "giải thích ngắn gọn bằng tiếng Việt" } ],\n' +
+      '  "upgradeVocab": [ { "word": "từ/cụm từ hay nên học", "meaning": "nghĩa tiếng Việt ngắn gọn" } ]\n' +
+      '}\n\nBài viết của học viên:\n' + text;
+
+    try {
+      let rawResponse = '';
+      if (typeof callGeminiAPI === 'function') {
+        rawResponse = await callGeminiAPI(prompt);
+      } else if (typeof generateAIResponse === 'function') {
+        rawResponse = await generateAIResponse(prompt);
+      } else {
+        throw new Error('Không tìm thấy hàm kết nối AI trên trang.');
+      }
+
+      const jsonStr = rawResponse.replace(/```json|```/gi, '').trim();
+      const data = JSON.parse(jsonStr);
+
+      const mistakesHtml = (data.mistakes || []).length > 0
+        ? data.mistakes.map(m => `
+            <div class="p-2 rounded-lg bg-slate-900 border border-slate-800">
+              <div><span class="line-through text-rose-400">${m.wrong}</span> → <span class="text-emerald-400 font-bold">${m.fix}</span></div>
+              <div class="text-[11px] text-slate-400 mt-0.5">${m.reason}</div>
+            </div>
+          `).join('')
+        : '<div class="text-emerald-400 text-xs">Không phát hiện lỗi ngữ pháp nghiêm trọng nào!</div>';
+
+      const vocabHtml = (data.upgradeVocab || []).map(v => {
+        const safeW = String(v.word || '').replace(/'/g, "\\'");
+        const safeM = String(v.meaning || '').replace(/'/g, "\\'");
+        return `
+          <div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-slate-900 border border-slate-800">
+            <div>
+              <span class="font-bold text-amber-300">${v.word}</span>
+              <span class="text-slate-400 text-xs"> — ${v.meaning}</span>
+            </div>
+            <button type="button" onclick="quickSaveWritingVocab('${safeW}', '${safeM}')"
+              class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-[11px] font-bold text-white shrink-0">
+              + Lưu thẻ
+            </button>
+          </div>
+        `;
+      }).join('');
+
+      out.innerHTML = `
+        <div class="flex items-center justify-between border-b border-slate-800 pb-1.5">
+          <span class="font-black text-emerald-400">Đánh giá: ${data.score || 'Hoàn tất'}</span>
+          <button type="button" onclick="document.getElementById('azuWritingProResult')?.classList.add('hidden')" class="text-[11px] text-slate-400 hover:text-white">Thu gọn</button>
+        </div>
+        <div>
+          <div class="text-[11px] font-extrabold uppercase text-emerald-400 mb-1">1. Bản sửa hoàn chỉnh:</div>
+          <div class="p-2.5 rounded-lg bg-emerald-950/30 border border-emerald-500/30 text-slate-100 whitespace-pre-wrap select-text">${data.correctedText || ''}</div>
+        </div>
+        <div>
+          <div class="text-[11px] font-extrabold uppercase text-rose-400 mb-1">2. Chi tiết lỗi cần khắc phục:</div>
+          <div class="space-y-1">${mistakesHtml}</div>
+        </div>
+        ${vocabHtml ? '<div><div class="text-[11px] font-extrabold uppercase text-amber-400 mb-1">3. Cụm từ nâng cấp (Lưu vào Flashcards):</div><div class="space-y-1">' + vocabHtml + '</div></div>' : ''}
+      `;
+    } catch (err) {
+      out.innerHTML = '<div class="text-rose-400 text-xs">Chưa thể phân tích tự động (' + err.message + '). Bạn vẫn có thể dùng nút "Phân Tích & Sửa Lỗi" tím bên dưới.</div>';
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Chấm chuyên sâu & Lưu từ hay';
+    }
+  };
+
+  window.quickSaveWritingVocab = async function(word, meaning) {
+    const decks = getDecks();
+    if (decks.length === 0) return;
+    const targetDeckId = localStorage.getItem('azu_last_selected_deck_id') || decks[0].id;
+    const deck = decks.find(d => d.id === targetDeckId) || decks[0];
+    deck.cards = deck.cards || [];
+    deck.cards.unshift({
+      word: word,
+      meaning: meaning,
+      srs: { reps: 0, interval: 0, ease: 2.5, dueAt: Date.now() }
+    });
+    await persistDecks();
+    if (typeof showToast === 'function') showToast('Đã lưu "' + word + '" vào bộ ' + deck.name + '!');
+  };
+
+  // =========================================================================
+  // THEO DÕI KHI MỞ MODAL FLASHCARDS HOẶC MODAL CHECK BÀI VIẾT
+  // =========================================================================
+  function syncUpgrades() {
+    refreshDueBadges();
+    injectWritingProStudio();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', syncUpgrades);
+  } else {
+    syncUpgrades();
+  }
+
+  const observer = new MutationObserver(() => {
+    syncUpgrades();
+  });
+  observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
+})();
