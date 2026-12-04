@@ -144,7 +144,7 @@
               <div class="text-xs font-black text-white">
                 Lịch Ôn Ngắt Quãng: <span class="text-rose-400">${dueCount} thẻ cần ôn hôm nay</span>
               </div>
-              <div class="text-[10px] text-slate-400">Tự tính lịch lặp lại theo mức độ nhớ</div>
+              <div class="text-[10px] text-slate-400">Hỗ trợ vuốt trái (Quên) / phải (Nhớ) trên điện thoại & iPad</div>
             </div>
           </div>
           <button type="button" onclick="openAzuSrsReviewModal('')" class="px-3.5 py-1.5 rounded-xl ${dueCount > 0 ? 'bg-rose-600 hover:bg-rose-500 text-white shadow' : 'bg-emerald-600/30 text-emerald-300 border border-emerald-500/40'} text-xs font-extrabold transition">
@@ -157,48 +157,112 @@
     }
   }
 
-  function tryInjectWritingToolbar() {
-    if (document.getElementById('azuWritingProToolbar')) return;
-    const candidates = document.querySelectorAll('label, p, div, span');
-    for (let i = 0; i < candidates.length; i++) {
-      const el = candidates[i];
-      if (el.children.length === 0 && /Dán đoạn văn tiếng Anh của bạn/i.test((el.textContent || '').trim())) {
-        const modalCard = el.closest('div[class*="max-w-"]');
-        if (modalCard) {
-          modalCard.classList.remove('max-w-lg', 'max-w-xl', 'max-w-2xl');
-          modalCard.classList.add('max-w-4xl');
-        }
+  // =========================================================================
+  // HÀM GẮN CỬ CHỈ VUỐT TRÁI / PHẢI (TOUCH SWIPE) CHO THẺ FLASHCARD
+  // =========================================================================
+  function attachCardSwipeGestures(cardEl, options) {
+    if (!cardEl || cardEl.dataset.swipeBound === '1') return;
+    cardEl.dataset.swipeBound = '1';
+    cardEl.style.touchAction = 'pan-y';
 
-        const toolbar = document.createElement('div');
-        toolbar.id = 'azuWritingProToolbar';
-        toolbar.className = 'mb-3 p-3 rounded-2xl bg-slate-900/90 border border-indigo-500/30 space-y-2.5';
-        toolbar.innerHTML = `
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2">
-              <span class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-300">Chế độ chấm chuẩn thi:</span>
-              <select id="azuWritingExamMode" class="px-2.5 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-xs font-bold text-white outline-none">
-                <option value="bec_memo">English — BEC Vantage (Memo / Email)</option>
-                <option value="bec_proposal">English — BEC Vantage (Proposal / Report)</option>
-                <option value="c1_essay">English — C1 Academic / TOEFL Essay</option>
-                <option value="hsk3_writing">Tiếng Trung — HSK 3 (Đặt câu & Đoạn văn)</option>
-              </select>
-            </div>
-            <div class="flex items-center gap-2">
-              <button type="button" onclick="generateAzuWritingPrompt()" class="px-3 py-1.5 rounded-xl bg-indigo-600/30 hover:bg-indigo-600 border border-indigo-500/40 text-xs font-bold text-indigo-200 hover:text-white transition">
-                + Lấy đề từ Flashcards
-              </button>
-              <button type="button" id="azuProCheckBtn" onclick="runAzuProWritingCheck()" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-extrabold text-white shadow transition">
-                Chấm chuyên sâu & Lưu từ hay
-              </button>
-            </div>
-          </div>
-          <div id="azuWritingPromptBox" class="hidden p-2.5 rounded-xl bg-indigo-950/60 border border-indigo-500/30 text-xs text-indigo-200 leading-relaxed"></div>
-          <div id="azuWritingProResult" class="hidden max-h-60 overflow-y-auto p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs sm:text-sm text-slate-200 space-y-2.5"></div>
-        `;
-        el.parentElement.insertBefore(toolbar, el);
-        break;
+    let startX = 0;
+    let startY = 0;
+    let deltaX = 0;
+    let isDragging = false;
+    const THRESHOLD = 75;
+
+    cardEl.addEventListener('touchstart', function(e) {
+      if (!e.touches || e.touches.length !== 1) return;
+      startX = e.touches[0].clientX;
+      startY = e.touches[0].clientY;
+      deltaX = 0;
+      isDragging = true;
+      cardEl.style.transition = 'none';
+    }, { passive: true });
+
+    cardEl.addEventListener('touchmove', function(e) {
+      if (!isDragging || !e.touches || e.touches.length !== 1) return;
+      const curX = e.touches[0].clientX;
+      const curY = e.touches[0].clientY;
+      deltaX = curX - startX;
+      const deltaY = curY - startY;
+
+      // Bỏ qua nếu người dùng đang cuộn dọc
+      if (Math.abs(deltaY) > Math.abs(deltaX) && Math.abs(deltaX) < 15) return;
+
+      const rotate = Math.max(-14, Math.min(14, deltaX * 0.06));
+      cardEl.style.transform = `translateX(${deltaX}px) rotate(${rotate}deg)`;
+
+      const leftStamp = cardEl.querySelector('[data-swipe-stamp="left"]');
+      const rightStamp = cardEl.querySelector('[data-swipe-stamp="right"]');
+      const ratio = Math.min(1, Math.abs(deltaX) / THRESHOLD);
+
+      if (deltaX < -15) {
+        if (leftStamp) leftStamp.style.opacity = String(ratio);
+        if (rightStamp) rightStamp.style.opacity = '0';
+        cardEl.style.borderColor = 'rgba(244, 63, 94, 0.8)';
+      } else if (deltaX > 15) {
+        if (rightStamp) rightStamp.style.opacity = String(ratio);
+        if (leftStamp) leftStamp.style.opacity = '0';
+        cardEl.style.borderColor = 'rgba(16, 185, 129, 0.8)';
+      } else {
+        if (leftStamp) leftStamp.style.opacity = '0';
+        if (rightStamp) rightStamp.style.opacity = '0';
+        cardEl.style.borderColor = '';
       }
-    }
+    }, { passive: true });
+
+    cardEl.addEventListener('touchend', function() {
+      if (!isDragging) return;
+      isDragging = false;
+      cardEl.style.transition = 'transform 0.25s ease, opacity 0.25s ease, border-color 0.2s ease';
+
+      const leftStamp = cardEl.querySelector('[data-swipe-stamp="left"]');
+      const rightStamp = cardEl.querySelector('[data-swipe-stamp="right"]');
+
+      if (deltaX <= -THRESHOLD) {
+        cardEl.style.transform = 'translateX(-120%) rotate(-16deg)';
+        cardEl.style.opacity = '0';
+        setTimeout(() => {
+          if (typeof options.onSwipeLeft === 'function') options.onSwipeLeft();
+        }, 180);
+      } else if (deltaX >= THRESHOLD) {
+        cardEl.style.transform = 'translateX(120%) rotate(16deg)';
+        cardEl.style.opacity = '0';
+        setTimeout(() => {
+          if (typeof options.onSwipeRight === 'function') options.onSwipeRight();
+        }, 180);
+      } else {
+        cardEl.style.transform = '';
+        cardEl.style.borderColor = '';
+        if (leftStamp) leftStamp.style.opacity = '0';
+        if (rightStamp) rightStamp.style.opacity = '0';
+      }
+      deltaX = 0;
+    });
+  }
+
+  // Hỗ trợ vuốt trực tiếp cả trên giao diện lật thẻ Flashcard có sẵn của trang chính
+  function bindNativeFlashcardSwipeIfPresent() {
+    const nativeCard = document.querySelector('#flashcardStudyArea .perspective, #flashcardCardContainer, [onclick*="flipFlashcard"]');
+    if (!nativeCard || nativeCard.dataset.swipeBound === '1') return;
+
+    attachCardSwipeGestures(nativeCard, {
+      onSwipeLeft: () => {
+        nativeCard.style.transform = '';
+        nativeCard.style.opacity = '1';
+        nativeCard.style.borderColor = '';
+        const againBtn = Array.from(document.querySelectorAll('button')).find(b => /Chưa thuộc|Quên|Học lại/i.test(b.textContent || ''));
+        if (againBtn) againBtn.click();
+      },
+      onSwipeRight: () => {
+        nativeCard.style.transform = '';
+        nativeCard.style.opacity = '1';
+        nativeCard.style.borderColor = '';
+        const goodBtn = Array.from(document.querySelectorAll('button')).find(b => /Đã thuộc|Nhớ|Tiếp theo/i.test(b.textContent || ''));
+        if (goodBtn) goodBtn.click();
+      }
+    });
   }
 
   window.openAzuSrsReviewModal = function(deckId) {
@@ -212,7 +276,7 @@
     if (!modal) {
       modal = document.createElement('div');
       modal.id = 'azuSrsReviewModal';
-      modal.className = 'fixed inset-0 z-[2147483645] bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-3 sm:p-5';
+      modal.className = 'fixed inset-0 z-[2147483645] bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 overflow-hidden';
       document.body.appendChild(modal);
     }
 
@@ -262,10 +326,18 @@
             </button>
           </div>
 
-          <div class="p-6">
-            <div onclick="window.__flipAzuSrsCard()" class="cursor-pointer min-h-[210px] p-6 rounded-2xl bg-slate-800/80 border border-slate-700 hover:border-indigo-500/50 flex flex-col items-center justify-center text-center transition">
+          <div class="p-5 sm:p-6">
+            <div id="azuSrsSwipeCard" onclick="window.__flipAzuSrsCard()" class="relative select-none cursor-pointer min-h-[220px] p-6 rounded-2xl bg-slate-800/80 border-2 border-slate-700 hover:border-indigo-500/50 flex flex-col items-center justify-center text-center">
+              <!-- Nhãn hiển thị khi kéo vuốt trên màn hình cảm ứng -->
+              <div data-swipe-stamp="left" style="opacity:0" class="pointer-events-none absolute top-3 right-3 px-2.5 py-1 rounded-lg bg-rose-600 text-white text-xs font-black tracking-wider rotate-6">
+                ← QUÊN
+              </div>
+              <div data-swipe-stamp="right" style="opacity:0" class="pointer-events-none absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-black tracking-wider -rotate-6">
+                NHỚ →
+              </div>
+
               <div class="text-[11px] uppercase tracking-wider text-slate-400 font-bold mb-2">
-                ${flipped ? 'Mặt sau — Đánh giá mức độ ghi nhớ' : 'Mặt trước — Bấm vào thẻ để lật xem nghĩa'}
+                ${flipped ? 'Mặt sau — Vuốt trái (Quên) • Vuốt phải (Nhớ)' : 'Chạm để lật thẻ • Vuốt trái/phải để đánh giá'}
               </div>
               <div class="flex items-center gap-2.5">
                 <span class="text-2xl sm:text-3xl font-black text-white">${c.word}</span>
@@ -309,6 +381,13 @@
           </div>
         </div>
       `;
+
+      // Kích hoạt vuốt trái = Quên, vuốt phải = Nhớ trên thẻ vừa vẽ
+      const swipeEl = document.getElementById('azuSrsSwipeCard');
+      attachCardSwipeGestures(swipeEl, {
+        onSwipeLeft: () => window.__rateAzuSrsCard('again'),
+        onSwipeRight: () => window.__rateAzuSrsCard('good')
+      });
     }
 
     window.__speakAzuSrsCard = () => speak(queue[0]?.card?.word);
@@ -332,6 +411,53 @@
     speak(queue[0]?.card?.word);
     renderCurrent();
   };
+
+  // =========================================================================
+  // PHẦN 2: NÂNG CẤP TRỰC TIẾP BÊN TRONG MODAL "TRỢ LÝ CHECK BÀI VIẾT"
+  // =========================================================================
+  function tryInjectWritingToolbar() {
+    if (document.getElementById('azuWritingProToolbar')) return;
+    const candidates = document.querySelectorAll('label, p, div, span');
+    for (let i = 0; i < candidates.length; i++) {
+      const el = candidates[i];
+      if (el.children.length === 0 && /Dán đoạn văn tiếng Anh của bạn/i.test((el.textContent || '').trim())) {
+        const modalCard = el.closest('div[class*="max-w-"]');
+        if (modalCard) {
+          modalCard.classList.remove('max-w-lg', 'max-w-xl', 'max-w-2xl');
+          modalCard.classList.add('max-w-4xl');
+        }
+
+        const toolbar = document.createElement('div');
+        toolbar.id = 'azuWritingProToolbar';
+        toolbar.className = 'mb-3 p-3 rounded-2xl bg-slate-900/90 border border-indigo-500/30 space-y-2.5';
+        toolbar.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-300">Chế độ chấm chuẩn thi:</span>
+              <select id="azuWritingExamMode" class="px-2.5 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-xs font-bold text-white outline-none">
+                <option value="bec_memo">English — BEC Vantage (Memo / Email)</option>
+                <option value="bec_proposal">English — BEC Vantage (Proposal / Report)</option>
+                <option value="c1_essay">English — C1 Academic / TOEFL Essay</option>
+                <option value="hsk3_writing">Tiếng Trung — HSK 3 (Đặt câu & Đoạn văn)</option>
+              </select>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="generateAzuWritingPrompt()" class="px-3 py-1.5 rounded-xl bg-indigo-600/30 hover:bg-indigo-600 border border-indigo-500/40 text-xs font-bold text-indigo-200 hover:text-white transition">
+                + Lấy đề từ Flashcards
+              </button>
+              <button type="button" id="azuProCheckBtn" onclick="runAzuProWritingCheck()" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-extrabold text-white shadow transition">
+                Chấm chuyên sâu & Lưu từ hay
+              </button>
+            </div>
+          </div>
+          <div id="azuWritingPromptBox" class="hidden p-2.5 rounded-xl bg-indigo-950/60 border border-indigo-500/30 text-xs text-indigo-200 leading-relaxed"></div>
+          <div id="azuWritingProResult" class="hidden max-h-60 overflow-y-auto p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs sm:text-sm text-slate-200 space-y-2.5"></div>
+        `;
+        el.parentElement.insertBefore(toolbar, el);
+        break;
+      }
+    }
+  }
 
   window.generateAzuWritingPrompt = function() {
     const mode = document.getElementById('azuWritingExamMode')?.value || 'bec_memo';
@@ -461,7 +587,6 @@
     if (typeof showToast === 'function') showToast('Đã lưu "' + word + '" vào bộ ' + deck.name + '!');
   };
 
-  // Chỉ chạy 1 lần lúc khởi động trang (sau 1 giây) và chỉ kiểm tra khi người dùng bấm mở Flashcards hoặc Check Bài
   window.addEventListener('load', () => {
     setTimeout(updateSidebarBadgeOnly, 1000);
   });
@@ -471,9 +596,14 @@
     if (!trigger) return;
     const label = trigger.textContent || '';
     if (/Flashcard/i.test(label)) {
-      setTimeout(tryInjectFlashcardBanner, 120);
+      setTimeout(() => {
+        tryInjectFlashcardBanner();
+        bindNativeFlashcardSwipeIfPresent();
+      }, 120);
     } else if (/Viết|Check/i.test(label)) {
       setTimeout(tryInjectWritingToolbar, 120);
+    } else {
+      setTimeout(bindNativeFlashcardSwipeIfPresent, 150);
     }
   });
 })();
