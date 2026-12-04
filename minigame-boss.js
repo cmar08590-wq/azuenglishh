@@ -46,81 +46,64 @@
   `;
   document.head.appendChild(style);
 
-  // 2. Danh sách 5 Boss mặc định trỏ tới thư mục ./bosses/ trên GitHub
-  const DEFAULT_BOSSES = [
+  // 2. Danh sách 5 Boss cố định lấy ảnh trực tiếp từ thư mục gốc GitHub (./boss1.png ... ./boss5.png)
+  const BOSS_ROSTER = [
     {
-      id: 'boss_1_tung_sahur',
+      id: 'boss_1',
       name: 'Tung Tung Tung Sahur',
       title: 'Trùm Gác Đêm HSK',
-      img: './bosses/boss1.png',
+      img: './boss1.png',
       fallbackEmoji: '🪵🏏',
       hp: 100,
-      deckId: '',
       tauntStart: 'TUNG TUNG TUNG! Thức dậy ôn từ vựng ngay nếu không muốn ăn gậy!',
       tauntHit: 'Ái da! Nhớ mặt chữ cũng khá đấy!',
       tauntAttack: 'TUNG! Sai bét rồi, gõ đầu cho tỉnh ngủ!'
     },
     {
-      id: 'boss_2_tralalero',
+      id: 'boss_2',
       name: 'Tralalero Tralala',
       title: 'Cá Mập Giày Nike C1',
-      img: './bosses/boss2.png',
+      img: './boss2.png',
       fallbackEmoji: '🦈👟',
       hp: 120,
-      deckId: '',
       tauntStart: 'Tralalero Tralala! Lướt sóng qua nổi ải từ vựng này không?',
       tauntHit: 'Ối! Đòn chí mạng xuyên vây cá mập!',
       tauntAttack: 'Chậm quá! Cá mập cắn mất 1 tim rồi!'
     },
     {
-      id: 'boss_3_bombardiro',
+      id: 'boss_3',
       name: 'Bombardiro Crocodilo',
       title: 'Pháo Đài Cá Sấu Bay',
-      img: './bosses/boss3.png',
+      img: './boss3.png',
       fallbackEmoji: '🐊✈️',
       hp: 140,
-      deckId: '',
       tauntStart: 'Bombardiro Crocodilo! Dội bom từ vựng liên thanh đây!',
       tauntHit: 'Trúng động cơ rồi! Khói bốc nghi ngút!',
       tauntAttack: 'BÙM! Trả lời trật lất, ăn nguyên quả ngư lôi!'
     },
     {
-      id: 'boss_4_chimpanzini',
+      id: 'boss_4',
       name: 'Chimpanzini Bananini',
       title: 'Tinh Tinh Chuối Chiến',
-      img: './bosses/boss4.png',
+      img: './boss4.png',
       fallbackEmoji: '🐵🍌',
       hp: 160,
-      deckId: '',
       tauntStart: 'Chimpanzini Bananini! Nhanh tay như khỉ mới đỡ nổi chiêu này!',
       tauntHit: 'Ui da! Rơi mất nải chuối rồi!',
       tauntAttack: 'Trượt vỏ chuối rồi nhé! Mất 1 tim!'
     },
     {
-      id: 'boss_5_lirili',
+      id: 'boss_5',
       name: 'Lirilì Larilà',
       title: 'Voi Xương Rồng Sa Mạc',
-      img: './bosses/boss5.png',
+      img: './boss5.png',
       fallbackEmoji: '🐘🌵',
       hp: 200,
-      deckId: '',
       tauntStart: 'Lirilì Larilà! Thử thách trùm cuối 200 HP giữa sa mạc từ vựng!',
       tauntHit: 'Gai xương rồng cũng không cản nổi đòn này!',
       tauntAttack: 'Dẫm phải gai rồi! Học kỹ lại nghĩa đi nào!'
     }
   ];
-
-  function loadBossList() {
-    try {
-      const saved = JSON.parse(localStorage.getItem('azu_custom_bosses_v2') || 'null');
-      if (Array.isArray(saved) && saved.length > 0) return saved;
-    } catch (e) {}
-    return DEFAULT_BOSSES.map(b => ({ ...b }));
-  }
-
-  function saveBossList(list) {
-    localStorage.setItem('azu_custom_bosses_v2', JSON.stringify(list));
-  }
 
   function getDecksSafe() {
     if (typeof flashcardDecks !== 'undefined' && Array.isArray(flashcardDecks) && flashcardDecks.length > 0) {
@@ -174,7 +157,7 @@
       }
       if (typeof saveDataToCloud === 'function' && typeof supabaseClient !== 'undefined') {
         const { data: { session } } = await supabaseClient.auth.getSession();
-        const uid = session?.user?.id;
+        const uid = session?.user?.id || (await supabaseClient.auth.getUser())?.data?.user?.id;
         if (uid) await saveDataToCloud(uid);
       }
     } catch (e) {}
@@ -213,7 +196,7 @@
             <span class="text-xl">🎮</span>
             <div>
               <h2 class="text-sm sm:text-base font-black text-amber-300 tracking-wide">ĐẤU TRƯỜNG TỪ VỰNG AZU</h2>
-              <p class="text-[11px] text-slate-400">Hạ gục 5 Boss Meme & Săn chữ nhận XP + Gems</p>
+              <p class="text-[11px] text-slate-400">Hạ gục Boss & Săn chữ nhận XP + Gems</p>
             </div>
           </div>
           <button type="button" onclick="closeAzuMinigameHub()" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-rose-600 text-slate-300 hover:text-white flex items-center justify-center transition">
@@ -238,13 +221,12 @@
     document.getElementById('azuMinigameHubModal')?.classList.add('hidden');
   };
 
-  // 5. Màn hình Sảnh chọn Game & Hiển thị đủ 5 Boss
+  // 5. Màn hình Sảnh chọn Game & Chọn Boss để đánh
   window.openAzuMinigameHub = function(preselectDeckId) {
     clearAllGameTimers();
     const modal = ensureHubModal();
     const body = document.getElementById('azuMinigameBody');
     const decks = getDecksSafe();
-    const bosses = loadBossList();
     const selectedDeck = preselectDeckId || localStorage.getItem('azu_last_selected_deck_id') || (decks[0]?.id || '');
 
     body.innerHTML = `
@@ -260,54 +242,42 @@
           </select>
         </div>
 
-        <!-- Hai chế độ chơi chính -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <button type="button" onclick="startMochiMatchSprint()" class="group text-left p-3.5 rounded-2xl bg-gradient-to-br from-emerald-900/60 to-teal-950/80 border border-emerald-500/40 hover:border-emerald-400 transition-all hover:-translate-y-0.5">
-            <div class="flex items-center justify-between mb-1.5">
-              <span class="text-2xl">🐱⚡</span>
-              <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-extrabold">45 GIÂY</span>
+        <!-- Game 1: Mochi Săn Chữ -->
+        <button type="button" onclick="startMochiMatchSprint()" class="w-full group text-left p-4 rounded-2xl bg-gradient-to-r from-emerald-900/60 via-teal-900/50 to-slate-900 border border-emerald-500/40 hover:border-emerald-400 transition-all hover:-translate-y-0.5 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3.5">
+            <span class="text-3xl">🐱⚡</span>
+            <div>
+              <div class="flex items-center gap-2">
+                <h3 class="text-sm sm:text-base font-black text-white group-hover:text-emerald-300">Mochi Săn Chữ</h3>
+                <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-extrabold">45 GIÂY</span>
+              </div>
+              <p class="text-xs text-slate-300 mt-0.5">Nối siêu tốc cặp Từ vựng – Nghĩa Việt để tích Combo x3 XP.</p>
             </div>
-            <h3 class="text-sm font-black text-white group-hover:text-emerald-300">Mochi Săn Chữ</h3>
-            <p class="text-xs text-slate-300 mt-0.5">Nối siêu tốc cặp Từ vựng – Nghĩa Việt tích Combo x3 XP.</p>
-          </button>
+          </div>
+          <span class="px-3.5 py-2 rounded-xl bg-emerald-600 group-hover:bg-emerald-500 text-xs font-extrabold text-white shrink-0">Chơi ngay</span>
+        </button>
 
-          <button type="button" onclick="openBossFormModal()" class="group text-left p-3.5 rounded-2xl bg-gradient-to-br from-amber-900/50 to-rose-950/70 border border-amber-500/40 hover:border-amber-400 transition-all hover:-translate-y-0.5">
-            <div class="flex items-center justify-between mb-1.5">
-              <span class="text-2xl">👾➕</span>
-              <span class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-extrabold">TÙY CHỈNH</span>
-            </div>
-            <h3 class="text-sm font-black text-white group-hover:text-amber-300">+ Thêm Boss Mới</h3>
-            <p class="text-xs text-slate-300 mt-0.5">Tạo thêm Boss thứ 6, 7... hoặc tải ảnh trực tiếp từ máy.</p>
-          </button>
-        </div>
-
-        <!-- Danh sách 5 Boss để khiêu chiến -->
+        <!-- Game 2: Chọn Boss để đánh -->
         <div>
           <div class="flex items-center justify-between mb-2">
-            <h3 class="text-xs font-extrabold uppercase tracking-wider text-rose-400">⚔️ Danh Sách Boss (${bosses.length} Boss)</h3>
-            <button type="button" onclick="resetDefaultBosses()" class="text-[11px] text-slate-400 hover:text-amber-300 underline">Khôi phục mặc định</button>
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-rose-400">⚔️ Đấu Trường Boss — Chọn Boss Để Khiêu Chiến</h3>
+            <span class="text-[11px] text-slate-400">${BOSS_ROSTER.length} Boss</span>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-72 overflow-y-auto pr-1">
-            ${bosses.map((b, idx) => `
+            ${BOSS_ROSTER.map(b => `
               <div class="flex items-center justify-between gap-2.5 p-2.5 rounded-2xl bg-slate-800/90 border border-slate-700 hover:border-rose-500/60 transition">
                 <div class="flex items-center gap-2.5 min-w-0">
                   <div class="w-12 h-12 rounded-xl bg-slate-900 border border-slate-700 flex items-center justify-center overflow-hidden shrink-0 text-2xl">
-                    ${b.img ? `<img src="${b.img}" alt="${b.name}" class="w-full h-full object-cover" onerror="this.outerHTML='<span>${b.fallbackEmoji || '👹'}</span>'">` : `<span>${b.fallbackEmoji || '👹'}</span>`}
+                    <img src="${b.img}" alt="${b.name}" class="w-full h-full object-cover" onerror="this.outerHTML='<span>${b.fallbackEmoji}</span>'">
                   </div>
                   <div class="min-w-0">
                     <div class="text-xs font-black text-white truncate">${b.name}</div>
-                    <div class="text-[10px] text-amber-400 truncate">${b.title || 'Trùm Từ Vựng'} • ❤️ ${b.hp} HP</div>
+                    <div class="text-[10px] text-amber-400 truncate">${b.title} • ❤️ ${b.hp} HP</div>
                   </div>
                 </div>
-                <div class="flex items-center gap-1 shrink-0">
-                  <button type="button" onclick="startBossBattle('${b.id}')" class="px-2.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-extrabold text-white shadow">
-                    Đánh
-                  </button>
-                  <button type="button" onclick="openBossFormModal('${b.id}')" title="Sửa tên/ảnh Boss" class="w-7 h-7 rounded-xl bg-slate-700 hover:bg-amber-600 text-slate-200 hover:text-white text-xs flex items-center justify-center">
-                    <i class="fa-solid fa-pen"></i>
-                  </button>
-                  ${idx >= 5 ? `<button type="button" onclick="deleteCustomBoss('${b.id}')" title="Xóa Boss" class="w-7 h-7 rounded-xl bg-slate-700 hover:bg-rose-700 text-slate-300 text-xs flex items-center justify-center"><i class="fa-solid fa-trash"></i></button>` : ''}
-                </div>
+                <button type="button" onclick="startBossBattle('${b.id}')" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-extrabold text-white shadow shrink-0">
+                  Đánh
+                </button>
               </div>
             `).join('')}
           </div>
@@ -318,160 +288,13 @@
     modal.classList.remove('hidden');
   };
 
-  window.resetDefaultBosses = function() {
-    localStorage.removeItem('azu_custom_bosses_v2');
-    openAzuMinigameHub();
-  };
-
-  window.deleteCustomBoss = function(bossId) {
-    const list = loadBossList().filter(b => b.id !== bossId);
-    saveBossList(list);
-    openAzuMinigameHub();
-  };
-
-  // 6. Form Thêm mới hoặc Chỉnh sửa Boss (đổi tên, đổi đuôi .jpg/.png, chọn ảnh từ máy)
-  window.openBossFormModal = function(editBossId) {
-    const body = document.getElementById('azuMinigameBody');
-    const decks = getDecksSafe();
-    const existing = editBossId ? loadBossList().find(b => b.id === editBossId) : null;
-
-    body.innerHTML = `
-      <div class="space-y-3.5">
-        <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
-          <h3 class="text-sm font-black text-amber-400">${existing ? `✏️ Chỉnh Sửa Boss: ${existing.name}` : '👾 Triệu Hồi Boss Mới'}</h3>
-          <button type="button" onclick="openAzuMinigameHub()" class="text-xs font-bold text-slate-400 hover:text-white">← Quay lại</button>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label class="block text-[11px] font-bold text-slate-400 uppercase mb-1">Tên Boss *</label>
-            <input id="newBossName" type="text" value="${existing ? existing.name.replace(/"/g, '&quot;') : ''}" placeholder="VD: Tung Tung Tung Sahur" class="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-sm font-bold text-white outline-none focus:border-amber-400" />
-          </div>
-          <div>
-            <label class="block text-[11px] font-bold text-slate-400 uppercase mb-1">Danh hiệu / Biệt danh</label>
-            <input id="newBossTitle" type="text" value="${existing ? (existing.title || '').replace(/"/g, '&quot;') : ''}" placeholder="VD: Trùm Gác Đêm HSK 3" class="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-sm text-white outline-none focus:border-amber-400" />
-          </div>
-        </div>
-
-        <div class="p-3 rounded-2xl bg-slate-800/70 border border-slate-700 space-y-2.5">
-          <label class="block text-[11px] font-bold text-emerald-400 uppercase">Đường dẫn ảnh GitHub (./bosses/...) hoặc tải ảnh từ máy</label>
-          <input id="newBossImgUrl" type="text" value="${existing ? (existing.img || '').replace(/"/g, '&quot;') : ''}" placeholder="./bosses/boss1.png hoặc https://..." class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white outline-none focus:border-emerald-400" />
-          <div class="flex items-center gap-3">
-            <input id="newBossImgFile" type="file" accept="image/*" onchange="handleBossImageUpload(this)" class="text-xs text-slate-300 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-amber-600 file:text-white hover:file:bg-amber-500" />
-            <img id="newBossPreview" src="${existing?.img || ''}" class="${existing?.img ? '' : 'hidden'} w-12 h-12 rounded-xl object-cover border border-amber-400" onerror="this.classList.add('hidden')" />
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label class="block text-[11px] font-bold text-slate-400 uppercase mb-1">Lượng máu Boss (HP)</label>
-            <select id="newBossHp" class="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-sm font-bold text-white outline-none">
-              <option value="80" ${existing?.hp === 80 ? 'selected' : ''}>80 HP (Dễ — ~6 câu)</option>
-              <option value="100" ${existing?.hp === 100 ? 'selected' : ''}>100 HP (Chuẩn — ~7 câu)</option>
-              <option value="120" ${!existing || existing?.hp === 120 ? 'selected' : ''}>120 HP (Vừa — ~8 câu)</option>
-              <option value="160" ${existing?.hp === 160 ? 'selected' : ''}>160 HP (Khó — ~11 câu)</option>
-              <option value="200" ${existing?.hp === 200 ? 'selected' : ''}>200 HP (Trùm Cuối — ~14 câu)</option>
-            </select>
-          </div>
-          <div>
-            <label class="block text-[11px] font-bold text-slate-400 uppercase mb-1">Bộ thẻ canh giữ</label>
-            <select id="newBossDeckId" class="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-sm text-white outline-none">
-              <option value="">Dùng bộ thẻ người chơi đang chọn</option>
-              ${decks.map(d => `<option value="${d.id}" ${existing?.deckId === d.id ? 'selected' : ''}>${d.name}</option>`).join('')}
-            </select>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label class="block text-[11px] font-bold text-slate-400 uppercase mb-1">Câu thoại xuất hiện</label>
-            <input id="newBossTauntStart" type="text" value="${existing ? (existing.tauntStart || '').replace(/"/g, '&quot;') : 'TUNG TUNG TUNG! Mau trả lời đúng từ vựng!'}" class="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs text-white outline-none" />
-          </div>
-          <div>
-            <label class="block text-[11px] font-bold text-slate-400 uppercase mb-1">Câu thoại khi bạn chọn sai</label>
-            <input id="newBossTauntAttack" type="text" value="${existing ? (existing.tauntAttack || '').replace(/"/g, '&quot;') : 'Sai rồi! Ăn một gậy cho nhớ mặt chữ!'}" class="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs text-white outline-none" />
-          </div>
-        </div>
-
-        <div class="flex justify-end gap-2 pt-2">
-          <button type="button" onclick="openAzuMinigameHub()" class="px-4 py-2 rounded-xl bg-slate-800 text-xs font-bold text-slate-300">Hủy</button>
-          <button type="button" onclick="saveBossForm('${existing ? existing.id : ''}')" class="px-5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-rose-600 text-xs font-black text-white shadow-lg">
-            ${existing ? 'Lưu Thay Đổi' : 'Lưu & Triệu Hồi Boss'}
-          </button>
-        </div>
-      </div>
-    `;
-  };
-
-  window.handleBossImageUpload = function(input) {
-    const file = input.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = function(e) {
-      const img = new Image();
-      img.onload = function() {
-        const canvas = document.createElement('canvas');
-        const maxSide = 240;
-        const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
-        canvas.width = img.width * scale;
-        canvas.height = img.height * scale;
-        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-        const compressed = canvas.toDataURL('image/jpeg', 0.8);
-        document.getElementById('newBossImgUrl').value = compressed;
-        const prev = document.getElementById('newBossPreview');
-        if (prev) {
-          prev.src = compressed;
-          prev.classList.remove('hidden');
-        }
-      };
-      img.src = e.target.result;
-    };
-    reader.readAsDataURL(file);
-  };
-
-  window.saveBossForm = function(editId) {
-    const name = (document.getElementById('newBossName')?.value || '').trim();
-    if (!name) {
-      if (typeof showToast === 'function') showToast('Vui lòng nhập tên Boss!', 'error');
-      return;
-    }
-    const list = loadBossList();
-    const payload = {
-      id: editId || ('boss_' + Date.now()),
-      name,
-      title: (document.getElementById('newBossTitle')?.value || 'Trùm Từ Vựng').trim(),
-      img: (document.getElementById('newBossImgUrl')?.value || '').trim(),
-      fallbackEmoji: '👹🏏',
-      hp: parseInt(document.getElementById('newBossHp')?.value || '120', 10),
-      deckId: document.getElementById('newBossDeckId')?.value || '',
-      tauntStart: (document.getElementById('newBossTauntStart')?.value || 'Chuẩn bị chiến đấu!').trim(),
-      tauntHit: 'Ái! Đòn này đau đấy!',
-      tauntAttack: (document.getElementById('newBossTauntAttack')?.value || 'Sai rồi, học lại ngay!').trim()
-    };
-
-    if (editId) {
-      const idx = list.findIndex(b => b.id === editId);
-      if (idx !== -1) {
-        payload.fallbackEmoji = list[idx].fallbackEmoji || '👹';
-        list[idx] = payload;
-      }
-    } else {
-      list.push(payload);
-    }
-
-    saveBossList(list);
-    if (typeof showToast === 'function') showToast(editId ? `Đã cập nhật Boss "${name}"!` : `Đã triệu hồi Boss "${name}"!`);
-    openAzuMinigameHub();
-  };
-
   // =========================================================================
-  // 7. CHẾ ĐỘ 1: ĐẤU TRƯỜNG BOSS (BOSS BATTLE VỚI HIỆU ỨNG SINH ĐỘNG)
+  // 6. CHẾ ĐỘ 1: ĐẤU TRƯỜNG BOSS (BOSS BATTLE VỚI HIỆU ỨNG SINH ĐỘNG)
   // =========================================================================
   window.startBossBattle = function(bossId) {
     clearAllGameTimers();
-    const bosses = loadBossList();
-    const boss = bosses.find(b => b.id === bossId) || bosses[0];
-    const selectedDeckId = boss.deckId || document.getElementById('azuGameDeckSelect')?.value || '';
+    const boss = BOSS_ROSTER.find(b => b.id === bossId) || BOSS_ROSTER[0];
+    const selectedDeckId = document.getElementById('azuGameDeckSelect')?.value || '';
     const cards = collectCardsFromDeck(selectedDeckId);
 
     if (cards.length < 4) {
@@ -479,7 +302,7 @@
       return;
     }
 
-    let bossMaxHp = boss.hp || 100;
+    let bossMaxHp = boss.hp;
     let bossHp = bossMaxHp;
     let playerHearts = 3;
     let combo = 0;
@@ -506,7 +329,7 @@
         <div class="relative p-4 rounded-2xl bg-gradient-to-b from-rose-950/60 via-slate-900 to-slate-950 border border-rose-500/30 flex flex-col items-center text-center overflow-hidden">
           <div class="w-full max-w-md mb-3">
             <div class="flex justify-between text-xs font-black mb-1">
-              <span class="text-rose-300">${boss.name} <span class="text-[10px] text-slate-400 font-normal">(${boss.title || ''})</span></span>
+              <span class="text-rose-300">${boss.name} <span class="text-[10px] text-slate-400 font-normal">(${boss.title})</span></span>
               <span id="azuBossHpText" class="text-amber-300">${bossHp} / ${bossMaxHp} HP</span>
             </div>
             <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
@@ -516,7 +339,7 @@
 
           <div id="azuBossStage" class="relative my-1">
             <div id="azuBossAvatar" class="azu-boss-idle w-28 h-28 sm:w-36 sm:h-36 rounded-2xl bg-slate-800 border-2 border-rose-500/60 shadow-2xl flex items-center justify-center overflow-hidden text-5xl">
-              ${boss.img ? `<img src="${boss.img}" class="w-full h-full object-cover" onerror="this.outerHTML='<span>${boss.fallbackEmoji || '👹'}</span>'">` : `<span>${boss.fallbackEmoji || '👹'}</span>`}
+              <img src="${boss.img}" class="w-full h-full object-cover" onerror="this.outerHTML='<span>${boss.fallbackEmoji}</span>'">
             </div>
           </div>
 
@@ -647,7 +470,7 @@
         document.getElementById('azuBossHpText').textContent = `${bossHp} / ${bossMaxHp} HP`;
         document.getElementById('azuBossHpBar').style.width = `${(bossHp / bossMaxHp) * 100}%`;
         document.getElementById('azuComboBadge').textContent = `Combo x${combo}`;
-        document.getElementById('azuBossSpeech').textContent = `"${boss.tauntHit || 'Ái da!'}"`;
+        document.getElementById('azuBossSpeech').textContent = `"${boss.tauntHit}"`;
 
         setTimeout(nextTurn, 650);
       } else {
@@ -680,7 +503,7 @@
   };
 
   // =========================================================================
-  // 8. CHẾ ĐỘ 2: MOCHI SĂN CHỮ (MATCH SPRINT 45 GIÂY)
+  // 7. CHẾ ĐỘ 2: MOCHI SĂN CHỮ (MATCH SPRINT 45 GIÂY)
   // =========================================================================
   window.startMochiMatchSprint = function() {
     clearAllGameTimers();
