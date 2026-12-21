@@ -664,8 +664,8 @@
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') setTimeout(upgradeChatBubbles, 1500);
   });
-    // =========================================================================
-  // PHẦN 6: SỬA LỖI THĂNG HẠNG THỨ HAI, GIỮ DANH HIỆU VÀNG & DANH HIỆU MÙA (#1, #2)
+      // =========================================================================
+  // PHẦN 6: PHÂN CẤP DANH HIỆU (THƯỜNG VS VIP), MÙA (#1,#2) & GẮN KẾ TÊN BXH
   // =========================================================================
   (function initAzuLeagueAndTitlesFix() {
     const STORAGE_KEYS = {
@@ -682,15 +682,36 @@
       { id: 'platinum', name: 'Bạch Kim', minXpToPromote: 1500, color: '#38bdf8' },
       { id: 'diamond', name: 'Kim Cương', minXpToPromote: 2200, color: '#a855f7' },
       { id: 'master', name: 'Cao Thủ', minXpToPromote: 3000, color: '#f43f5e' },
-      { id: 'challenger', name: 'Thách Đấu', minXpToPromote: 999999, color: '#f59e0b' }
+      { id: 'challenger', name: 'Thách Đấu AZU', minXpToPromote: 999999, color: '#f59e0b' }
     ];
 
-    // Danh hiệu chuyển động cao cấp (có thể mở khóa khi đạt mốc Vô Địch hoặc đổi thưởng)
-    const SPECIAL_TITLES = [
-      { id: 'title_king', name: 'Vương Giả', cssClass: 'azu-title-royal', source: 'Đạt Top 1 BXH Tuần' },
-      { id: 'title_emperor', name: 'Đế Vương', cssClass: 'azu-title-emperor', source: 'Đạt Top 1 BXH Tháng' },
-      { id: 'title_mythic', name: 'Thần Thoại', cssClass: 'azu-title-mythic', source: 'Đạt Top 1 BXH Quý' },
-      { id: 'title_sovereign', name: 'Chí Tôn Học Bá', cssClass: 'azu-title-sovereign', source: 'Vô địch liên tiếp nhiều mùa' }
+    // 1. Ánh xạ các icon thành tựu cũ trên BXH -> Danh hiệu chữ bậc THƯỜNG (không màu mè)
+    const ICON_TO_TITLE_MAP = {
+      '🔥': { name: 'Chăm Chỉ', cls: 'azu-title-common' },
+      '⭐': { name: 'Tân Binh', cls: 'azu-title-common' },
+      '🌟': { name: 'Nổi Bật', cls: 'azu-title-common-blue' },
+      '📚': { name: 'Mọt Sách', cls: 'azu-title-common-green' },
+      '🧠': { name: 'Thông Thái', cls: 'azu-title-common-blue' },
+      '⚡': { name: 'Tốc Độ', cls: 'azu-title-common' },
+      '🎯': { name: 'Chuẩn Xác', cls: 'azu-title-common-green' },
+      '💎': { name: 'Bền Bỉ', cls: 'azu-title-common-blue' },
+      '🥉': { name: 'Top 3', cls: 'azu-title-common' },
+      '🥈': { name: 'Top 2', cls: 'azu-title-common-blue' },
+      '🥇': { name: 'Top 1', cls: 'azu-title-week' },
+      '👑': { name: 'Vương Giả', cls: 'azu-title-royal' }
+    };
+
+    // 2. Danh sách danh hiệu phân cấp: Thường (tĩnh) vs Cao cấp (chuyển động)
+    const BASE_TITLES = [
+      // Bậc thường (dễ lấy — thiết kế phẳng, không hiệu ứng)
+      { id: 'common_beginner', name: 'Tân Binh', tier: 'common', cssClass: 'azu-title-common', source: 'Thành tựu cơ bản' },
+      { id: 'common_diligent', name: 'Chăm Chỉ', tier: 'common', cssClass: 'azu-title-common-green', source: 'Giữ chuỗi học tập' },
+      { id: 'common_bookworm', name: 'Mọt Sách', tier: 'common', cssClass: 'azu-title-common-blue', source: 'Đọc sách & ôn thẻ' },
+      // Bậc cao cấp / VIP (đua top BXH — có hiệu ứng chuyển động)
+      { id: 'title_king', name: 'Vương Giả', tier: 'vip', cssClass: 'azu-title-royal', source: 'Top 1 BXH Tuần' },
+      { id: 'title_emperor', name: 'Đế Vương', tier: 'vip', cssClass: 'azu-title-emperor', source: 'Top 1 BXH Tháng' },
+      { id: 'title_mythic', name: 'Thần Thoại', tier: 'vip', cssClass: 'azu-title-mythic', source: 'Top 1 BXH Quý' },
+      { id: 'title_sovereign', name: 'Chí Tôn Học Bá', tier: 'vip', cssClass: 'azu-title-sovereign', source: 'Vô địch liên tiếp nhiều mùa' }
     ];
 
     function injectTitleStyles() {
@@ -704,55 +725,68 @@
           100% { background-position: 0% 50%; }
         }
         .azu-badge-base {
-          display: inline-flex; align-items: center; gap: 4px;
-          padding: 3px 11px; border-radius: 999px;
-          font-weight: 900; font-size: 11px; letter-spacing: 0.3px;
-          text-shadow: 0 1px 2px rgba(0,0,0,0.45);
-          border: 1px solid rgba(255,255,255,0.4);
+          display: inline-flex; align-items: center; gap: 3px;
+          padding: 2px 8px; border-radius: 999px;
+          font-weight: 800; font-size: 10.5px; line-height: 1.25;
+          letter-spacing: 0.2px; vertical-align: middle; white-space: nowrap;
         }
-        /* Danh hiệu Tuần / Tháng / Quý kèm số mùa #1, #2... */
+        /* ===== BẬC THƯỜNG (Phẳng, tối giản, không hiệu ứng) ===== */
+        .azu-title-common {
+          background: #334155; color: #e2e8f0; border: 1px solid #475569;
+        }
+        .azu-title-common-blue {
+          background: #1e3a5f; color: #bae6fd; border: 1px solid #0284c7;
+        }
+        .azu-title-common-green {
+          background: #14532d; color: #bbf7d0; border: 1px solid #16a34a;
+        }
+        /* ===== BẬC MÙA (#1, #2...) ===== */
         .azu-title-week {
           background: linear-gradient(90deg, #0284c7, #6366f1); color: #fff;
+          border: 1px solid rgba(255,255,255,0.35);
         }
         .azu-title-month {
           background: linear-gradient(90deg, #d97706, #dc2626); color: #fff;
-          box-shadow: 0 0 10px rgba(245,158,11,0.45);
+          border: 1px solid rgba(254,240,138,0.5);
+          box-shadow: 0 0 8px rgba(245,158,11,0.4);
         }
         .azu-title-quarter {
           background: linear-gradient(90deg, #9333ea, #db2777, #f59e0b);
           background-size: 200% 200%;
           animation: azuShimmerFlow 3.5s linear infinite;
-          color: #fff;
+          color: #fff; border: 1px solid rgba(255,255,255,0.45);
         }
-        /* Bộ danh hiệu chuyển động Vương Giả / Đế Vương / Thần Thoại */
+        /* ===== BẬC VIP / VƯƠNG GIẢ (Có chuyển động) ===== */
         .azu-title-royal {
           background: linear-gradient(120deg, #f59e0b, #fde047, #d97706, #f59e0b);
           background-size: 250% 250%;
           animation: azuShimmerFlow 2.6s ease infinite;
-          color: #1e1b4b; text-shadow: none;
-          border-color: rgba(254,240,138,0.85);
+          color: #1e1b4b; font-weight: 900;
+          border: 1px solid rgba(254,240,138,0.85);
         }
         .azu-title-emperor {
           background: linear-gradient(120deg, #ef4444, #f97316, #facc15, #ef4444);
           background-size: 260% 260%;
           animation: azuShimmerFlow 2.4s ease infinite;
-          color: #fff;
-          box-shadow: 0 0 12px rgba(239,68,68,0.55);
+          color: #fff; font-weight: 900;
+          border: 1px solid rgba(255,255,255,0.45);
+          box-shadow: 0 0 10px rgba(239,68,68,0.5);
         }
         .azu-title-mythic {
           background: linear-gradient(120deg, #06b6d4, #6366f1, #d946ef, #06b6d4);
           background-size: 300% 300%;
           animation: azuShimmerFlow 2.2s linear infinite;
-          color: #fff;
-          box-shadow: 0 0 14px rgba(139,92,246,0.6);
+          color: #fff; font-weight: 900;
+          border: 1px solid rgba(255,255,255,0.5);
+          box-shadow: 0 0 12px rgba(139,92,246,0.55);
         }
         .azu-title-sovereign {
           background: linear-gradient(120deg, #facc15, #f43f5e, #8b5cf6, #06b6d4, #facc15);
           background-size: 320% 320%;
           animation: azuShimmerFlow 2s linear infinite;
-          color: #fff;
-          box-shadow: 0 0 16px rgba(250,204,21,0.55);
-          border-color: rgba(255,255,255,0.75);
+          color: #fff; font-weight: 900;
+          border: 1px solid rgba(255,255,255,0.75);
+          box-shadow: 0 0 14px rgba(250,204,21,0.5);
         }
       `;
       document.head.appendChild(style);
@@ -775,21 +809,6 @@
       }
     }
 
-    // Tự động hợp nhất danh hiệu mua bằng vàng, không bao giờ mất khi reload hay đồng bộ
-    function mergeAndSaveTitles(newIds) {
-      const merged = new Set([
-        ...loadArraySafe(STORAGE_KEYS.ownedTitles),
-        ...loadArraySafe('ownedTitles'),
-        ...loadArraySafe('azu_owned_titles'),
-        ...(newIds || [])
-      ]);
-      const finalList = Array.from(merged);
-      origSetItem(STORAGE_KEYS.ownedTitles, JSON.stringify(finalList));
-      origSetItem('azu_owned_titles', JSON.stringify(finalList));
-      origSetItem('ownedTitles', JSON.stringify(finalList));
-      return finalList;
-    }
-
     const origSetItem = localStorage.setItem.bind(localStorage);
     localStorage.setItem = function(key, value) {
       if (key === 'azu_owned_titles' || key === 'ownedTitles') {
@@ -805,6 +824,20 @@
       }
       return origSetItem(key, value);
     };
+
+    function mergeAndSaveTitles(newIds) {
+      const merged = new Set([
+        ...loadArraySafe(STORAGE_KEYS.ownedTitles),
+        ...loadArraySafe('ownedTitles'),
+        ...loadArraySafe('azu_owned_titles'),
+        ...(newIds || [])
+      ]);
+      const finalList = Array.from(merged);
+      origSetItem(STORAGE_KEYS.ownedTitles, JSON.stringify(finalList));
+      origSetItem('azu_owned_titles', JSON.stringify(finalList));
+      origSetItem('ownedTitles', JSON.stringify(finalList));
+      return finalList;
+    }
 
     function getIsoWeekKey(date = new Date()) {
       const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
@@ -853,13 +886,9 @@
       const earnedTitles = [];
       let promoted = false;
 
-      // Sang thứ Hai tuần mới -> xét thăng hạng và cấp danh hiệu Tuần #n
       if (state.lastWeek !== curWeek) {
         const tier = LEAGUE_TIERS[state.tierIndex] || LEAGUE_TIERS[0];
-        const lastWeekXp = Math.max(
-          state.weeklyXpSnapshot || 0,
-          Number(localStorage.getItem('azu_weekly_xp') || 0)
-        );
+        const lastWeekXp = Math.max(state.weeklyXpSnapshot || 0, Number(localStorage.getItem('azu_weekly_xp') || 0));
         if (lastWeekXp >= tier.minXpToPromote && state.tierIndex < LEAGUE_TIERS.length - 1) {
           state.tierIndex += 1;
           promoted = true;
@@ -873,7 +902,6 @@
         origSetItem('azu_weekly_xp', '0');
       }
 
-      // Sang Tháng mới -> cấp danh hiệu Tháng #n
       if (state.lastMonth !== curMonth) {
         if (state.isTop1LastMonth) {
           counts.month += 1;
@@ -882,7 +910,6 @@
         state.lastMonth = curMonth;
       }
 
-      // Sang Quý mới -> cấp danh hiệu Quý #n + Thần Thoại
       if (state.lastQuarter !== curQuarter) {
         if (state.isTop1LastQuarter) {
           counts.quarter += 1;
@@ -901,20 +928,19 @@
       return state;
     }
 
-    // Tạo danh sách đầy đủ cả danh hiệu chuyển động lẫn danh hiệu mùa (#1, #2...)
     function getAllDisplayTitles() {
       const counts = getChampionCounts();
       const seasonal = [];
       for (let i = 1; i <= counts.week; i++) {
-        seasonal.push({ id: `week_${i}`, name: `Vô Địch Tuần #${i}`, cssClass: 'azu-title-week', source: `Top 1 BXH Tuần thứ ${i}` });
+        seasonal.push({ id: `week_${i}`, name: `Vô Địch Tuần #${i}`, tier: 'vip', cssClass: 'azu-title-week', source: `Top 1 BXH Tuần thứ ${i}` });
       }
       for (let i = 1; i <= counts.month; i++) {
-        seasonal.push({ id: `month_${i}`, name: `Vô Địch Tháng #${i}`, cssClass: 'azu-title-month', source: `Top 1 BXH Tháng thứ ${i}` });
+        seasonal.push({ id: `month_${i}`, name: `Vô Địch Tháng #${i}`, tier: 'vip', cssClass: 'azu-title-month', source: `Top 1 BXH Tháng thứ ${i}` });
       }
       for (let i = 1; i <= counts.quarter; i++) {
-        seasonal.push({ id: `quarter_${i}`, name: `Vô Địch Quý #${i}`, cssClass: 'azu-title-quarter', source: `Top 1 BXH Quý thứ ${i}` });
+        seasonal.push({ id: `quarter_${i}`, name: `Vô Địch Quý #${i}`, tier: 'vip', cssClass: 'azu-title-quarter', source: `Top 1 BXH Quý thứ ${i}` });
       }
-      return [...seasonal, ...SPECIAL_TITLES];
+      return [...seasonal, ...BASE_TITLES];
     }
 
     function renderEquippedTitleBadge() {
@@ -938,9 +964,64 @@
       badge.innerHTML = `<span class="azu-badge-base ${meta.cssClass}">${meta.name}</span>`;
     }
 
+    // 3. Đổi icon thành tựu trên BXH -> Bảng chữ phân cấp & gắn danh hiệu kế bên tên
+    function upgradeLeaderboardTitles() {
+      injectTitleStyles();
+      const equippedId = localStorage.getItem(STORAGE_KEYS.equippedTitle);
+      const equippedMeta = getAllDisplayTitles().find(t => t.id === equippedId);
+
+      // Tìm các phần tử dòng trong BXH chứa điểm XP
+      const xpCells = Array.from(document.querySelectorAll('div, span')).filter(
+        el => el.children.length === 0 && /^\d[\d,\.]*\s*XP$/i.test((el.textContent || '').trim())
+      );
+
+      xpCells.forEach(xpEl => {
+        const row = xpEl.closest('div[class*="flex"]');
+        if (!row || row.dataset.azuLbUpgraded === '1') return;
+        row.dataset.azuLbUpgraded = '1';
+
+        // Chuyển đổi các icon thành tựu cũ trong hàng thành bảng chữ (tối đa 2 nhãn gọn gàng)
+        const textNodes = Array.from(row.querySelectorAll('span, div')).filter(
+          el => el.children.length === 0 && el !== xpEl
+        );
+
+        let nameEl = null;
+        for (const node of textNodes) {
+          const raw = (node.textContent || '').trim();
+          if (!raw) continue;
+
+          // Kiểm tra nếu node chỉ chứa icon thành tựu
+          let matchedIcon = null;
+          for (const iconKey of Object.keys(ICON_TO_TITLE_MAP)) {
+            if (raw === iconKey || (raw.includes(iconKey) && raw.length <= 4)) {
+              matchedIcon = ICON_TO_TITLE_MAP[iconKey];
+              break;
+            }
+          }
+
+          if (matchedIcon) {
+            node.innerHTML = `<span class="azu-badge-base ${matchedIcon.cls} ml-1">${matchedIcon.name}</span>`;
+          } else if (!nameEl && !/^\d+$/.test(raw) && !/XP/i.test(raw) && raw.length >= 2) {
+            nameEl = node;
+          }
+        }
+
+        // Gắn danh hiệu đang đeo kế bên tên người chơi (chính mình) nếu chưa có
+        if (nameEl && equippedMeta && !nameEl.querySelector('.azu-badge-base')) {
+          const isMe = /Bạn|Mochi Ham Học/i.test(row.textContent || '');
+          if (isMe) {
+            const tag = document.createElement('span');
+            tag.className = `azu-badge-base ${equippedMeta.cssClass} ml-1.5`;
+            tag.textContent = equippedMeta.name;
+            nameEl.appendChild(tag);
+          }
+        }
+      });
+    }
+
     window.openAzuSpecialTitlesModal = function() {
       injectTitleStyles();
-      const owned = mergeAndSaveTitles([]);
+      const owned = mergeAndSaveTitles(['common_beginner', 'common_diligent', 'common_bookworm']);
       const equipped = localStorage.getItem(STORAGE_KEYS.equippedTitle) || '';
       const allTitles = getAllDisplayTitles();
 
@@ -953,13 +1034,13 @@
       }
 
       const cardsHtml = allTitles.map(t => {
-        const isOwned = owned.includes(t.id) || t.id === 'title_king'; // Mở sẵn Vương Giả để test hiệu ứng
+        const isOwned = owned.includes(t.id) || t.id === 'title_king';
         const isEquipped = equipped === t.id;
         return `
           <div class="p-3 rounded-2xl bg-slate-800/80 border border-slate-700 flex items-center justify-between gap-3">
             <div>
               <span class="azu-badge-base ${t.cssClass}">${t.name}</span>
-              <div class="text-[11px] text-slate-400 mt-1">${t.source}</div>
+              <div class="text-[11px] text-slate-400 mt-1">${t.tier === 'common' ? '[Bậc Thường] ' : '[Bậc Hiếm / VIP] '}${t.source}</div>
             </div>
             <button type="button" ${isOwned ? `onclick="window.equipAzuSpecialTitle('${t.id}')"` : 'disabled'}
               class="px-3 py-1.5 rounded-xl text-xs font-extrabold ${isEquipped ? 'bg-emerald-600 text-white' : isOwned ? 'bg-indigo-600 hover:bg-indigo-500 text-white' : 'bg-slate-700 text-slate-400 cursor-not-allowed'}">
@@ -972,7 +1053,7 @@
       modal.innerHTML = `
         <div class="w-full max-w-md max-h-[80vh] flex flex-col bg-slate-900 border border-slate-700 rounded-3xl p-5 text-white shadow-2xl">
           <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-3">
-            <div class="text-sm font-black text-amber-300">Kho Danh Hiệu Mùa & Vương Giả</div>
+            <div class="text-sm font-black text-amber-300">Kho Danh Hiệu (Thường & Vương Giả)</div>
             <button type="button" onclick="document.getElementById('azuSpecialTitlesModal')?.remove()" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-rose-600 text-xs">✕</button>
           </div>
           <div class="space-y-2.5 overflow-y-auto pr-1">${cardsHtml}</div>
@@ -983,13 +1064,29 @@
     window.equipAzuSpecialTitle = function(titleId) {
       origSetItem(STORAGE_KEYS.equippedTitle, titleId);
       renderEquippedTitleBadge();
+      // Xóa cờ để BXH vẽ lại danh hiệu mới ngay lập tức
+      document.querySelectorAll('[data-azu-lb-upgraded]').forEach(el => delete el.dataset.azuLbUpgraded);
+      upgradeLeaderboardTitles();
       window.openAzuSpecialTitlesModal();
     };
+
+    // Bấm vào huy hiệu Hạng (Đồng/Bạc/Vàng...) ở cột trái để mở Kho Danh Hiệu
+    document.addEventListener('click', (e) => {
+      const txt = (e.target.textContent || '').trim();
+      if (/^(Hạng Đồng|Hạng Bạc|Hạng Vàng|Bạch Kim|Kim Cương|Cao Thủ|Thách Đấu AZU)$/i.test(txt)) {
+        window.openAzuSpecialTitlesModal();
+      } else if (/BXH|Xếp hạng|Giải đấu|Bảng/i.test(txt)) {
+        setTimeout(upgradeLeaderboardTitles, 250);
+      }
+    });
 
     window.addEventListener('load', () => {
       injectTitleStyles();
       settleLeagueIfNewPeriod();
-      setTimeout(renderEquippedTitleBadge, 800);
+      setTimeout(() => {
+        renderEquippedTitleBadge();
+        upgradeLeaderboardTitles();
+      }, 900);
     });
   })();
 })();
