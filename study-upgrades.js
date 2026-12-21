@@ -1018,26 +1018,27 @@
           }
         }
 
-        // LUÔN cập nhật danh hiệu đang đeo (Vương Giả / Đế Vương / ...) cạnh tên "(Bạn)"
-        if (equippedMeta && /\(Bạn\)|cmar08590|Mochi Ham Học/i.test(row.textContent || '')) {
-          let myTag = row.querySelector('#azuMyLbEquippedTitle');
-          if (!myTag) {
-            const nameNode = Array.from(row.querySelectorAll('span, div')).find(
-              el => el.children.length === 0 && /\(Bạn\)|cmar08590/i.test((el.textContent || '').trim())
-            );
-            if (nameNode && nameNode.parentElement) {
+                // LUÔN gắn danh hiệu đang đeo (Vương Giả / Đế Vương / ...) ngay cạnh tên "(Bạn)"
+        if (equippedMeta) {
+          const allLabels = Array.from(document.querySelectorAll('span, div')).filter(el => {
+            if (el.id === 'azuMyLbEquippedTitle') return false;
+            const txt = (el.textContent || '').trim();
+            return /\(Bạn\)/.test(txt) && txt.length < 40 && !el.querySelector('span, div');
+          });
+
+          allLabels.forEach(nameNode => {
+            const parent = nameNode.parentElement;
+            if (!parent) return;
+            let myTag = parent.querySelector('#azuMyLbEquippedTitle');
+            if (!myTag) {
               myTag = document.createElement('span');
               myTag.id = 'azuMyLbEquippedTitle';
-              nameNode.parentElement.insertBefore(myTag, nameNode.nextSibling);
+              parent.insertBefore(myTag, nameNode.nextSibling);
             }
-          }
-          if (myTag) {
             myTag.className = `azu-badge-base ${equippedMeta.cssClass} ml-1.5`;
             myTag.textContent = equippedMeta.name;
-          }
+          });
         }
-      });
-    }
 
     window.openAzuSpecialTitlesModal = function() {
       injectTitleStyles();
