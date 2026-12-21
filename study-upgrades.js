@@ -964,23 +964,35 @@
       badge.innerHTML = `<span class="azu-badge-base ${meta.cssClass}">${meta.name}</span>`;
     }
 
-    // 3. Đổi icon thành tựu trên BXH -> Bảng chữ phân cấp & gắn danh hiệu kế bên tên
+        // 3. Đổi icon thành tựu trên BXH -> Bảng chữ phân cấp & gắn danh hiệu kế bên tên
     function upgradeLeaderboardTitles() {
       injectTitleStyles();
-      const equippedId = localStorage.getItem(STORAGE_KEYS.equippedTitle);
+      const equippedId = localStorage.getItem(STORAGE_KEYS.equippedTitle) || 'title_king';
       const equippedMeta = getAllDisplayTitles().find(t => t.id === equippedId);
 
-      // Tìm các phần tử dòng trong BXH chứa điểm XP
-      const xpCells = Array.from(document.querySelectorAll('div, span')).filter(
-        el => el.children.length === 0 && /^\d[\d,\.]*\s*XP$/i.test((el.textContent || '').trim())
-      );
+      // SỬA LỖI: khớp cả "0 XP tuần", "290 XP tuần", "180 XP"...
+      const xpCells = Array.from(document.querySelectorAll('div, span')).filter(el => {
+        if (el.children.length > 0) return false;
+        const txt = (el.textContent || '').trim();
+        return /^\d[\d,\.]*\s*XP(\s+tuần|\s+tháng|\s+quý)?$/i.test(txt);
+      });
+
+      // Bổ sung thêm icon thấy trong ảnh mới (cây, nấm, cờ, tia chớp...)
+      const EXTENDED_ICONS = {
+        ...ICON_TO_TITLE_MAP,
+        '🌲': { name: 'Bền Bỉ', cls: 'azu-title-common-green' },
+        '🎄': { name: 'Bền Bỉ', cls: 'azu-title-common-green' },
+        '🍄': { name: 'Mọt Sách', cls: 'azu-title-common' },
+        '🍀': { name: 'May Mắn', cls: 'azu-title-common-green' },
+        '🗡': { name: 'Chiến Binh', cls: 'azu-title-common-blue' },
+        '⚔': { name: 'Chiến Binh', cls: 'azu-title-common-blue' }
+      };
 
       xpCells.forEach(xpEl => {
         const row = xpEl.closest('div[class*="flex"]');
         if (!row || row.dataset.azuLbUpgraded === '1') return;
         row.dataset.azuLbUpgraded = '1';
 
-        // Chuyển đổi các icon thành tựu cũ trong hàng thành bảng chữ (tối đa 2 nhãn gọn gàng)
         const textNodes = Array.from(row.querySelectorAll('span, div')).filter(
           el => el.children.length === 0 && el !== xpEl
         );
@@ -988,28 +1000,39 @@
         let nameEl = null;
         for (const node of textNodes) {
           const raw = (node.textContent || '').trim();
-          if (!raw) continue;
+          if (!raw || raw.startsWith('#') || /Học viên AZU/i.test(raw)) continue;
 
-          // Kiểm tra nếu node chỉ chứa icon thành tựu
-          let matchedIcon = null;
-          for (const iconKey of Object.keys(ICON_TO_TITLE_MAP)) {
+          // Tìm tên người chơi (chứa chữ cái, không phải chỉ là số hoặc icon)
+          if (!nameEl && /[a-zA-ZÀ-ỹ]/.test(raw) && !/XP/i.test(raw)) {
+            nameEl = node;
+            // Nếu icon nằm chung chuỗi với tên (vd: "Thanh Trúc ⚡" hoặc "cmar08590 (Bạn) 🌲")
+            let replaced = false;
+            let newHtml = raw;
+            for (const [iconKey, info] of Object.entries(EXTENDED_ICONS)) {
+              if (newHtml.includes(iconKey)) {
+                newHtml = newHtml.replaceAll(
+                  iconKey,
+                  `<span class="azu-badge-base ${info.cls} ml-1">${info.name}</span>`
+                );
+                replaced = true;
+              }
+            }
+            if (replaced) node.innerHTML = newHtml;
+            continue;
+          }
+
+          // Nếu icon nằm ở một thẻ riêng đứng cạnh tên
+          for (const [iconKey, info] of Object.entries(EXTENDED_ICONS)) {
             if (raw === iconKey || (raw.includes(iconKey) && raw.length <= 4)) {
-              matchedIcon = ICON_TO_TITLE_MAP[iconKey];
+              node.innerHTML = `<span class="azu-badge-base ${info.cls} ml-1">${info.name}</span>`;
               break;
             }
           }
-
-          if (matchedIcon) {
-            node.innerHTML = `<span class="azu-badge-base ${matchedIcon.cls} ml-1">${matchedIcon.name}</span>`;
-          } else if (!nameEl && !/^\d+$/.test(raw) && !/XP/i.test(raw) && raw.length >= 2) {
-            nameEl = node;
-          }
         }
 
-        // Gắn danh hiệu đang đeo kế bên tên người chơi (chính mình) nếu chưa có
-        if (nameEl && equippedMeta && !nameEl.querySelector('.azu-badge-base')) {
-          const isMe = /Bạn|Mochi Ham Học/i.test(row.textContent || '');
-          if (isMe) {
+        // Gắn danh hiệu đang đeo kế bên tên người chơi (dòng có chữ "(Bạn)")
+        if (nameEl && equippedMeta && !nameEl.querySelector('.azu-title-royal, .azu-title-emperor, .azu-title-mythic, .azu-title-sovereign, .azu-title-week, .azu-title-month, .azu-title-quarter')) {
+          if (/\(Bạn\)|Mochi Ham Học/i.test(row.textContent || '')) {
             const tag = document.createElement('span');
             tag.className = `azu-badge-base ${equippedMeta.cssClass} ml-1.5`;
             tag.textContent = equippedMeta.name;
