@@ -682,7 +682,7 @@
       { id: 'platinum', name: 'Bạch Kim', minXpToPromote: 1500, color: '#38bdf8' },
       { id: 'diamond', name: 'Kim Cương', minXpToPromote: 2200, color: '#a855f7' },
       { id: 'master', name: 'Cao Thủ', minXpToPromote: 3000, color: '#f43f5e' },
-      { id: 'challenger', name: 'Thách Đấu AZU', minXpToPromote: 999999, color: '#f59e0b' }
+      { id: 'challenger', name: 'Thách Đấu', minXpToPromote: 999999, color: '#f59e0b' }
     ];
 
     // Danh hiệu chuyển động cao cấp (có thể mở khóa khi đạt mốc Vô Địch hoặc đổi thưởng)
