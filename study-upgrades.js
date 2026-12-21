@@ -882,7 +882,7 @@
             for (const [k, info] of Object.entries(ICON_TO_TITLE_MAP)) {
               if (raw.includes(k)) { matched = info; break; }
             }
-            if (matched) {
+                        if (matched && matched.name !== 'Bền Bỉ' && matched.name !== 'Mầm Mới') {
               node.innerHTML = `<span class="azu-badge-base ${matched.cls} ml-1">${matched.name}</span>`;
             } else {
               node.remove();
