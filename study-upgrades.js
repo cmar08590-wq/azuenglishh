@@ -1039,6 +1039,8 @@
             myTag.textContent = equippedMeta.name;
           });
         }
+        });
+        }
 
     window.openAzuSpecialTitlesModal = function() {
       injectTitleStyles();
