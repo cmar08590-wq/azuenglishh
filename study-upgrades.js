@@ -964,24 +964,23 @@
       badge.innerHTML = `<span class="azu-badge-base ${meta.cssClass}">${meta.name}</span>`;
     }
 
-        // 3. Đổi icon thành tựu trên BXH -> Bảng chữ phân cấp & gắn danh hiệu kế bên tên
+            // 3. Đổi icon thành tựu trên BXH -> Bảng chữ gọn gàng & LUÔN gắn danh hiệu đang đeo cạnh tên
     function upgradeLeaderboardTitles() {
       injectTitleStyles();
       const equippedId = localStorage.getItem(STORAGE_KEYS.equippedTitle) || 'title_king';
       const equippedMeta = getAllDisplayTitles().find(t => t.id === equippedId);
 
-      // SỬA LỖI: khớp cả "0 XP tuần", "290 XP tuần", "180 XP"...
       const xpCells = Array.from(document.querySelectorAll('div, span')).filter(el => {
         if (el.children.length > 0) return false;
         const txt = (el.textContent || '').trim();
         return /^\d[\d,\.]*\s*XP(\s+tuần|\s+tháng|\s+quý)?$/i.test(txt);
       });
 
-      // Bổ sung thêm icon thấy trong ảnh mới (cây, nấm, cờ, tia chớp...)
       const EXTENDED_ICONS = {
         ...ICON_TO_TITLE_MAP,
         '🌲': { name: 'Bền Bỉ', cls: 'azu-title-common-green' },
         '🎄': { name: 'Bền Bỉ', cls: 'azu-title-common-green' },
+        '🌱': { name: 'Mầm Mới', cls: 'azu-title-common-green' },
         '🍄': { name: 'Mọt Sách', cls: 'azu-title-common' },
         '🍀': { name: 'May Mắn', cls: 'azu-title-common-green' },
         '🗡': { name: 'Chiến Binh', cls: 'azu-title-common-blue' },
@@ -990,53 +989,51 @@
 
       xpCells.forEach(xpEl => {
         const row = xpEl.closest('div[class*="flex"]');
-        if (!row || row.dataset.azuLbUpgraded === '1') return;
-        row.dataset.azuLbUpgraded = '1';
+        if (!row) return;
 
-        const textNodes = Array.from(row.querySelectorAll('span, div')).filter(
-          el => el.children.length === 0 && el !== xpEl
-        );
+        // Chỉ quét icon cũ 1 lần cho mỗi dòng
+        if (row.dataset.azuIconsCleaned !== '1') {
+          row.dataset.azuIconsCleaned = '1';
+          const textNodes = Array.from(row.querySelectorAll('span, div')).filter(
+            el => el.children.length === 0 && el !== xpEl
+          );
 
-        let nameEl = null;
-        for (const node of textNodes) {
-          const raw = (node.textContent || '').trim();
-          if (!raw || raw.startsWith('#') || /Học viên AZU/i.test(raw)) continue;
+          for (const node of textNodes) {
+            const raw = (node.textContent || '').trim();
+            if (!raw || raw.startsWith('#') || /Học viên AZU/i.test(raw)) continue;
 
-          // Tìm tên người chơi (chứa chữ cái, không phải chỉ là số hoặc icon)
-          if (!nameEl && /[a-zA-ZÀ-ỹ]/.test(raw) && !/XP/i.test(raw)) {
-            nameEl = node;
-            // Nếu icon nằm chung chuỗi với tên (vd: "Thanh Trúc ⚡" hoặc "cmar08590 (Bạn) 🌲")
-            let replaced = false;
-            let newHtml = raw;
-            for (const [iconKey, info] of Object.entries(EXTENDED_ICONS)) {
-              if (newHtml.includes(iconKey)) {
-                newHtml = newHtml.replaceAll(
-                  iconKey,
-                  `<span class="azu-badge-base ${info.cls} ml-1">${info.name}</span>`
-                );
-                replaced = true;
+            // Nếu là thẻ chỉ chứa icon / ô vuông lỗi không có chữ cái
+            const hasLetter = /[a-zA-ZÀ-ỹ0-9]/.test(raw);
+            if (!hasLetter) {
+              let matched = null;
+              for (const [k, info] of Object.entries(EXTENDED_ICONS)) {
+                if (raw.includes(k)) { matched = info; break; }
               }
-            }
-            if (replaced) node.innerHTML = newHtml;
-            continue;
-          }
-
-          // Nếu icon nằm ở một thẻ riêng đứng cạnh tên
-          for (const [iconKey, info] of Object.entries(EXTENDED_ICONS)) {
-            if (raw === iconKey || (raw.includes(iconKey) && raw.length <= 4)) {
-              node.innerHTML = `<span class="azu-badge-base ${info.cls} ml-1">${info.name}</span>`;
-              break;
+              if (matched) {
+                node.innerHTML = `<span class="azu-badge-base ${matched.cls} ml-1">${matched.name}</span>`;
+              } else {
+                node.remove(); // Xóa ô vuông lỗi font [] trên Win7
+              }
             }
           }
         }
 
-        // Gắn danh hiệu đang đeo kế bên tên người chơi (dòng có chữ "(Bạn)")
-        if (nameEl && equippedMeta && !nameEl.querySelector('.azu-title-royal, .azu-title-emperor, .azu-title-mythic, .azu-title-sovereign, .azu-title-week, .azu-title-month, .azu-title-quarter')) {
-          if (/\(Bạn\)|Mochi Ham Học/i.test(row.textContent || '')) {
-            const tag = document.createElement('span');
-            tag.className = `azu-badge-base ${equippedMeta.cssClass} ml-1.5`;
-            tag.textContent = equippedMeta.name;
-            nameEl.appendChild(tag);
+        // LUÔN cập nhật danh hiệu đang đeo (Vương Giả / Đế Vương / ...) cạnh tên "(Bạn)"
+        if (equippedMeta && /\(Bạn\)|cmar08590|Mochi Ham Học/i.test(row.textContent || '')) {
+          let myTag = row.querySelector('#azuMyLbEquippedTitle');
+          if (!myTag) {
+            const nameNode = Array.from(row.querySelectorAll('span, div')).find(
+              el => el.children.length === 0 && /\(Bạn\)|cmar08590/i.test((el.textContent || '').trim())
+            );
+            if (nameNode && nameNode.parentElement) {
+              myTag = document.createElement('span');
+              myTag.id = 'azuMyLbEquippedTitle';
+              nameNode.parentElement.insertBefore(myTag, nameNode.nextSibling);
+            }
+          }
+          if (myTag) {
+            myTag.className = `azu-badge-base ${equippedMeta.cssClass} ml-1.5`;
+            myTag.textContent = equippedMeta.name;
           }
         }
       });
