@@ -862,34 +862,32 @@
       const equippedId = localStorage.getItem(STORAGE_KEYS.equippedTitle) || 'title_king';
       const equippedMeta = getAllDisplayTitles().find(t => t.id === equippedId);
 
-      // 1. Quét riêng icon cũ trên BXH để đổi sang bảng chữ thường & xóa ô vuông lỗi []
-      const xpCells = Array.from(document.querySelectorAll('div, span')).filter(el => {
-        if (el.children.length > 0) return false;
-        return /^\d[\d,\.]*\s*XP(\s+tuần|\s+tháng|\s+quý)?$/i.test((el.textContent || '').trim());
-      });
+            // 1. Khôi phục icon nút "Đổi giao diện theo mùa" trên thanh trên cùng nếu bị trống
+      const seasonBtn = Array.from(document.querySelectorAll('button')).find(
+        b => /giao diện theo mùa|mùa/i.test(b.getAttribute('title') || b.getAttribute('aria-label') || '')
+      );
+      if (seasonBtn && (!seasonBtn.textContent.trim() && !seasonBtn.querySelector('svg, i'))) {
+        seasonBtn.innerHTML = '❄';
+        seasonBtn.style.fontSize = '15px';
+        seasonBtn.style.color = '#7dd3fc';
+      }
 
-      xpCells.forEach(xpEl => {
-        const row = xpEl.closest('div[class*="flex"]');
-        if (!row || row.dataset.azuIconsDone === '1') return;
-        row.dataset.azuIconsDone = '1';
-
-        Array.from(row.querySelectorAll('span, div')).forEach(node => {
-          if (node.children.length > 0 || node === xpEl || node.id === 'azuMyLbEquippedTitle') return;
-          const raw = (node.textContent || '').trim();
-          if (!raw || raw.startsWith('#') || /Học viên AZU/i.test(raw)) return;
-          if (!/[a-zA-ZÀ-ỹ0-9]/.test(raw)) {
-            let matched = null;
-            for (const [k, info] of Object.entries(ICON_TO_TITLE_MAP)) {
-              if (raw.includes(k)) { matched = info; break; }
-            }
-                        if (matched && matched.name !== 'Bền Bỉ' && matched.name !== 'Mầm Mới') {
-              node.innerHTML = `<span class="azu-badge-base ${matched.cls} ml-1">${matched.name}</span>`;
-            } else {
-              node.remove();
-            }
+      // 2. Xóa nhãn Bền Bỉ / Mầm Mới & vệt thừa CẠNH TÊN (TUYỆT ĐỐI KHÔNG ĐỤNG VÀO AVATAR)
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+      let textNode;
+      while ((textNode = walker.nextNode())) {
+        if (!/\(Bạn\)/.test(textNode.nodeValue || '')) continue;
+        const host = textNode.parentElement;
+        if (!host || !host.parentElement) continue;
+        Array.from(host.parentElement.children).forEach(child => {
+          if (child === host || child.id === 'azuMyLbEquippedTitle') return;
+          if (child.classList.contains('rounded-full') || child.querySelector('img, svg, i')) return;
+          const t = (child.textContent || '').trim();
+          if (t === '' || t === '-' || /Bền Bỉ|Mầm Mới/i.test(t)) {
+            child.remove();
           }
         });
-      });
+      }
 
       // 2. ĐỘC LẬP HOÀN TOÀN: Tìm thẳng dòng có "(Bạn)" để gắn danh hiệu đang đeo (Vương Giả / ...)
       if (equippedMeta) {
