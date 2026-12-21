@@ -900,12 +900,17 @@
           const host = textNode.parentElement;
           if (!host || host.id === 'azuMyLbEquippedTitle') continue;
           let myTag = host.parentElement ? host.parentElement.querySelector('#azuMyLbEquippedTitle') : null;
-          if (!myTag) {
+                    if (!myTag) {
             myTag = document.createElement('span');
             myTag.id = 'azuMyLbEquippedTitle';
-            host.insertAdjacentElement('afterend', myTag);
+            host.appendChild(myTag); // Gắn thẳng vào bên trong cùng dòng với tên
+          }
+          if (host.parentElement) {
+            host.parentElement.style.whiteSpace = 'nowrap';
           }
           myTag.className = `azu-badge-base ${equippedMeta.cssClass} ml-1.5`;
+          myTag.style.display = 'inline-flex';
+          myTag.style.verticalAlign = 'middle';
           myTag.textContent = equippedMeta.name;
         }
       }
