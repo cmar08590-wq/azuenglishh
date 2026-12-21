@@ -1070,15 +1070,33 @@
       window.openAzuSpecialTitlesModal();
     };
 
-    // Bấm vào huy hiệu Hạng (Đồng/Bạc/Vàng...) ở cột trái để mở Kho Danh Hiệu
+        // Tạo nút "Danh Hiệu" cố định ngay cạnh nút "Đấu Trường" trên thanh trên cùng
+    function injectHeaderTitlesButton() {
+      if (document.getElementById('azuHeaderTitlesBtn')) return;
+      const arenaBtn = Array.from(document.querySelectorAll('button, a')).find(
+        el => /Đấu Trường/i.test((el.textContent || '').trim())
+      );
+      if (!arenaBtn || !arenaBtn.parentElement) return;
+
+      const btn = document.createElement('button');
+      btn.id = 'azuHeaderTitlesBtn';
+      btn.type = 'button';
+      btn.className = 'px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-amber-300 text-xs font-extrabold flex items-center gap-1.5 transition shrink-0';
+      btn.innerHTML = '👑 Danh Hiệu';
+      btn.onclick = () => window.openAzuSpecialTitlesModal();
+      arenaBtn.parentElement.insertBefore(btn, arenaBtn.nextSibling);
+    }
+
+    // Tự động làm mới danh hiệu trên BXH khi bấm vào Đấu Trường / BXH
     document.addEventListener('click', (e) => {
       const txt = (e.target.textContent || '').trim();
-      if (/^(Hạng Đồng|Hạng Bạc|Hạng Vàng|Bạch Kim|Kim Cương|Cao Thủ|Thách Đấu AZU)$/i.test(txt)) {
-        window.openAzuSpecialTitlesModal();
-      } else if (/BXH|Xếp hạng|Giải đấu|Bảng/i.test(txt)) {
-        setTimeout(upgradeLeaderboardTitles, 250);
+      if (/Đấu Trường|BXH|Xếp hạng|Giải đấu|Bảng/i.test(txt)) {
+        setTimeout(upgradeLeaderboardTitles, 300);
       }
     });
+
+    // Gọi tạo nút ngay khi tải trang
+    setTimeout(injectHeaderTitlesButton, 600);
 
     window.addEventListener('load', () => {
       injectTitleStyles();
